@@ -7286,6 +7286,7 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 .linea{display:inline-flex;align-items:center;gap:8px;color:#2e7d43}.linea i{width:12px;height:12px;border-radius:50%;background:#2fae55;animation:pulsa 1.4s ease-out infinite}
 .linea.off{color:var(--red)}.linea.off i{background:var(--red);animation:none}
 @keyframes pulsa{0%{box-shadow:0 0 0 0 #2fae5599}100%{box-shadow:0 0 0 10px #2fae5500}}
+#n,#nn{text-transform:uppercase}#n::placeholder{text-transform:none}
 .attesa .dentro{text-align:center;font:700 1.1rem var(--font-condensed);text-transform:uppercase;color:var(--red);margin:0 0 18px}
 .attesa .home-story{margin-bottom:22px;font-size:1.05rem}
 .attesa ul{list-style:none;margin:0 0 20px;padding:0}.attesa li{display:flex;gap:16px;padding:14px 4px;border-top:1px solid var(--line)}
@@ -7538,22 +7539,26 @@ const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>'ABCDEFGHJK
 const players=()=>list(pub.players).sort((a,b)=>a[1].name.localeCompare(b[1].name));
 const free=id=>pub.players[id]&&pub.players[id].status==='gioco';
 
-let ready;
-const saved=()=>{try{return JSON.parse(sessionStorage.getItem('cn')||'null')}catch(e){return null}};
-async function connect(){
-  firebase.initializeApp(firebaseConfig);
-  await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
-  uid=(await firebase.auth().signInAnonymously()).user.uid;
-  db=firebase.database();
-  db.ref('.info/serverTimeOffset').on('value',x=>offset=x.val()||0);
+const links={};
+/* il master usa un accesso a parte, che resta salvato anche chiudendo il browser; i giocatori restano legati alla scheda */
+const saved=()=>{try{return JSON.parse(sessionStorage.getItem('cn')||localStorage.getItem('cnHost')||'null')}catch(e){return null}};
+const forget=()=>{sessionStorage.removeItem('cn');try{localStorage.removeItem('cnHost')}catch(e){}};
+async function connect(master){
+  const fb=master?firebase.initializeApp(firebaseConfig,'master'):firebase.initializeApp(firebaseConfig), auth=fb.auth();
+  await auth.setPersistence(firebase.auth.Auth.Persistence[master?'LOCAL':'SESSION']);
+  const user=await new Promise(r=>{const off=auth.onAuthStateChanged(u=>{setTimeout(()=>off(),0);r(u)})});
+  const l={uid:(user||(await auth.signInAnonymously()).user).uid,db:fb.database()};
+  l.db.ref('.info/serverTimeOffset').on('value',x=>offset=x.val()||0);
+  return l;
 }
-async function online(){
-  try{await (ready||(ready=connect()));return true}
-  catch(e){ready=null;alert('Collegamento al database non riuscito: apri il gioco dal tuo sito GitHub e controlla la connessione. ('+e.message+')');return false}
+async function online(master){
+  const k=master?'master':'player';
+  try{({uid,db}=await (links[k]||(links[k]=connect(master))));return true}
+  catch(e){delete links[k];alert('Collegamento al database non riuscito: apri il gioco dal tuo sito GitHub e controlla la connessione. ('+e.message+')');return false}
 }
 function start(){
   const u=new URLSearchParams(location.search), q=(u.get('s')||'').toUpperCase(), k=(u.get('p')||'').toUpperCase();
-  q&&k?claim(q,k):q&&!saved()?joinPage(q):home();
+  q&&k?claim(q,k):q&&!sessionStorage.getItem('cn')?joinPage(q):home();
 }
 const BACK='<button class="secondary-action" id="back">Indietro</button>';
 function home(){
@@ -7567,8 +7572,8 @@ function home(){
   <button class="secondary-action" id="hb"><b>&#8635;</b><span>Riprendi da un backup (Master)</span></button>
   <input type="file" id="bk" accept=".json,application/json" hidden></section>
   <p class="home-story">${esc(STORY)}</p></main>`;
-  if(saved()){$('hr').insertAdjacentHTML('beforebegin','<button class="primary-action" id="res">Riprendi la partita in corso</button>');
-    $('res').onclick=async()=>{const v=saved();if(await online())v.host?host(v.code):join(v.code)}}
+  if(saved()){$('hr').insertAdjacentHTML('beforebegin',`<button class="primary-action" id="res">${saved().host?'Rientra come Master ('+esc(saved().code)+')':'Riprendi la partita in corso'}</button>`);
+    $('res').onclick=async()=>{const v=saved();if(await online(v.host))v.host?host(v.code):join(v.code)}}
   $('hn').onclick=newPage;$('hb').onclick=()=>$('bk').click();$('bk').onchange=e=>e.target.files[0]&&restore(e.target.files[0]);$('hj').onclick=()=>joinPage('');$('hr').onclick=rules;
 }
 function rules(){
@@ -7589,7 +7594,7 @@ function joinPage(q){
   $('back').onclick=home;
   $('go').onclick=async()=>{
     if(!await online())return;
-    const c=$('c').value.trim().toUpperCase(), name=$('n').value.trim();
+    const c=$('c').value.trim().toUpperCase(), name=$('n').value.trim().toLocaleUpperCase('it');
     const pc=c.replace(/[^A-Z0-9]/g,'');
     if(pc.length===9)return claim(pc.slice(0,5),pc.slice(5));
     if(c.length!==5||!name) return $('err').textContent='Scrivi il codice di 5 caratteri e il tuo nome.';
@@ -7608,7 +7613,7 @@ function newPage(){
   <button class="dark-action" id="new">Crea la partita</button>${BACK}`);
   $('back').onclick=home;
   $('new').onclick=async()=>{
-    if(!await online())return;
+    if(!await online(true))return;
     const c=rnd(5);
     const min={segreta:+$('t1').value||3,udienza:+$('t2').value||5,voto:+$('t3').value||2};
     await db.ref(`rooms/${c}/host`).set(uid);
@@ -7634,7 +7639,7 @@ const taken=(all,id,n)=>list(all).some(([i,p])=>i!==id&&p.name.toLowerCase()===n
 function seatBox(id){
   if(!seats[id])return;
   const o=box(NAMEBOX(seats[id].name)+'<button class="dark-action" id="rm">Rimuovi dalla sala</button>');
-  o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim();
+  o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim().toLocaleUpperCase('it');
     if(!n||taken(seats,id,n))return o.querySelector('#ne').textContent='Nome vuoto o già usato.';
     await ref.child(`seats/${id}/name`).set(n);o.remove()};
   o.querySelector('#rm').onclick=async()=>{await ref.child('seats/'+id).remove();o.remove()};
@@ -7644,7 +7649,7 @@ function playerBox(id){
   if(!keys[id]){keys[id]=rnd(4);ref.child('keys/'+id).set(keys[id])}
   const o=box(NAMEBOX(p.name)+`<h2>Ricollega</h2><p>Inquadra con il telefono che deve controllare <b>${esc(p.name)}</b>, oppure scrivi il codice in «Unisciti ad una partita».</p><div class="qrbox"></div><div class="code" style="font-size:30px">${code}-${keys[id]}</div><p><small>Mostralo solo a questo giocatore: dà accesso al suo ruolo segreto.</small></p>`);
   new QRCode(o.querySelector('.qrbox'),{text:location.origin+location.pathname+'?s='+code+'&p='+keys[id],width:220,height:220});
-  o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim();
+  o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim().toLocaleUpperCase('it');
     if(!n||taken(pub.players,id,n))return o.querySelector('#ne').textContent='Nome vuoto o già usato.';
     await rename(id,n);o.remove()};
 }
@@ -7688,15 +7693,13 @@ async function backup(){
 }
 function stopBox(){
   const o=box('<h2>Interrompere la partita?</h2><p>Viene scaricato un backup: con «Riprendi da un backup» continuerai da questo punto.</p><button class="primary-action" id="sy">Salva e interrompi</button>');
-  o.querySelector('#sy').onclick=async()=>{await pause(true);await backup();await ref.child('pub/stopped').set(true);o.remove();sessionStorage.removeItem('cn');
-    show('<h2>Partita salvata</h2><p>Conserva il file scaricato e non farlo vedere ai giocatori: contiene i ruoli.</p><button class="dark-action" id="hm">Torna alla home</button>');
-    $('hm').onclick=()=>location.reload()};
+  o.querySelector('#sy').onclick=async()=>{await pause(true);await backup();await ref.child('pub/stopped').set(true);o.remove();forget();drawHost()};
 }
 async function restore(f){
   let b;
   try{b=JSON.parse(await f.text());if(b.app!=='cosanostra'||!b.pub?.players||!b.secret)throw 0}
   catch(e){return alert('Questo file non è un backup valido.')}
-  if(!await online())return;
+  if(!await online(true))return;
   const c=rnd(5);
   try{
     await db.ref(`rooms/${c}/host`).set(uid);
@@ -7707,7 +7710,7 @@ async function restore(f){
   }catch(e){alert('Ripristino non riuscito: '+e.message)}
 }
 function host(c){
-  isHost=true;code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c,host:true}));
+  isHost=true;code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c,host:true}));try{localStorage.setItem('cnHost',JSON.stringify({code:c,host:true}))}catch(e){}
   ref.child('seats').on('value',s=>{seats=s.val()||{};drawHost()});
   ref.child('secret').on('value',s=>secret=s.val()||{});
   ref.child('keys').on('value',s=>{keys=s.val()||{};drawHost()});
@@ -7718,6 +7721,7 @@ function host(c){
   setInterval(()=>{if(pub&&pub.ends){tick();if(pub.paused==null&&Date.now()+offset>=pub.ends)next()}},500);
 }
 function drawHost(){
+  if(pub?.stopped){show('<h2>Partita salvata</h2><p>Conserva il file scaricato e non farlo vedere ai giocatori: contiene i ruoli.</p><button class="dark-action" id="hm">Torna alla home</button>');$('hm').onclick=()=>location.reload();return}
   if(!pub)return;
   if(pub.phase==='lobby'){
     const n=list(seats).length, url=location.origin+location.pathname+'?s='+code;
@@ -7746,14 +7750,14 @@ function drawHost(){
   if($('save'))$('save').onclick=backup;
   if($('stop'))$('stop').onclick=stopBox;
   app.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>playerBox(b.dataset.pl));
-  if($('end'))$('end').onclick=()=>{sessionStorage.removeItem('cn');location.reload()};
+  if($('end'))$('end').onclick=()=>{forget();location.reload()};
 }
 async function deal(){
   const ids=Object.keys(seats), [m,p,c]=ROLES[ids.length];
   const roles=['Boss',...Array(m).fill('Mafioso'),'Magistrato',...Array(p).fill('Poliziotto'),...Array(c).fill('Cittadino')];
   for(let i=roles.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[roles[i],roles[j]]=[roles[j],roles[i]]}
   const sec={}, pl={};
-  ids.forEach((id,i)=>{sec[id]={role:roles[i]};pl[id]={name:seats[id].name,status:'gioco'}});
+  ids.forEach((id,i)=>{sec[id]={role:roles[i]};pl[id]={name:seats[id].name.toLocaleUpperCase('it'),status:'gioco'}});
   const mob=ids.filter((id,i)=>i<roles.length&&(roles[i]==='Boss'||roles[i]==='Mafioso'));
   // il Boss vede gli scagnozzi; gli scagnozzi vedono solo gli altri scagnozzi
   mob.forEach(id=>sec[id].mates=mob.filter(o=>o!==id&&sec[o].role==='Mafioso').map(o=>pl[o].name).join(', '));
@@ -7913,7 +7917,7 @@ const gear=a=>a.map(k=>[k,SG[k][0]+' '+SG[k][1]]);
 function draw(){
   if(!pub)return;
   if(pub.phase==='lobby'){
-    const n=pub.count||0, testo=n===1?'1 giocatore in sala di attesa':n+' giocatori in sala di attesa';
+    const n=pub.count||0, testo=!n?'In attesa del conteggio dal master…':n===1?'1 giocatore in sala di attesa':n+' giocatori in sala di attesa';
     if($('conta')){$('conta').textContent=testo;return} /* non ridisegna: il regolamento aperto resta aperto */
     const ico=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
     show(`<div class="attesa"><div class="stato"><span id="linea" class="linea ${linked?'':'off'}"><i></i><b>${linked?'Online':'Non in linea'}</b></span><span id="conta">${testo}</span></div><p class="dentro">Sei dentro. Aspetta che il master avvii la partita.</p><p class="home-story">${esc(STORY)}</p>
