@@ -1,22 +1,33 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Cosa Nostra multiplayer</title>
-<style>
-body{margin:0;background:#17120f;color:#f3eadb;font:17px/1.45 Georgia,serif}
-main{max-width:1100px;margin:auto;padding:16px}
-h1,h2{margin:.3em 0}img.logo{max-width:240px;display:block;margin:auto}
-input,button,select{font:inherit;padding:12px;margin:5px 0;border-radius:6px;border:1px solid #8a7a66;width:100%;box-sizing:border-box}
-button{background:#9e1b1b;color:#fff;cursor:pointer}button.on{background:#f3eadb;color:#17120f}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media(max-width:700px){.two{grid-template-columns:1fr}}
-.timer{font-size:clamp(70px,13vw,170px);font-variant-numeric:tabular-nums;line-height:1.1}
-.row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #4a3d31}
-.prigione{color:#e6b450}.cimitero{color:#8d8379;text-decoration:line-through}
-#qr{background:#fff;padding:12px;width:max-content}.code{font-size:48px;letter-spacing:.15em}
-</style></head><body><main id="app">Carico…</main>
+<link rel="stylesheet" href="css/01-base-tailwind.css">
+<link rel="stylesheet" href="css/02-variabili-tema.css">
+<link rel="stylesheet" href="css/03-struttura.css">
+<link rel="stylesheet" href="css/04-introduzione.css">
+<link rel="stylesheet" href="css/05-config-sottotitoli.css">
+<link rel="stylesheet" href="css/06-config-scelte.css">
+<link rel="stylesheet" href="css/07-pulsanti.css">
+<link rel="stylesheet" href="css/08-benvenuto.css">
+<link rel="stylesheet" href="css/09-impostazione.css">
+<link rel="stylesheet" href="css/10-passaggio-ruolo.css">
+<link rel="stylesheet" href="css/11-azioni-segrete.css">
+<link rel="stylesheet" href="css/12-esiti-tribunale.css">
+<link rel="stylesheet" href="css/13-fine-modali.css">
+<link rel="stylesheet" href="css/14-animazioni-responsive.css">
+<link rel="stylesheet" href="css/15-aggiunte.css">
+<link rel="stylesheet" href="css/16-testata-fissa.css">
+<link rel="stylesheet" href="css/19-giocatori.css">
+<style>#app{max-width:1100px;margin:auto;padding:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media(max-width:700px){.two{grid-template-columns:1fr}}
+input{width:100%;padding:12px;margin:5px 0;border:2px solid var(--ink)}button{margin:6px 0}.logo{max-width:260px;display:block;margin:auto}
+.timer{font-family:var(--font-condensed);font-size:clamp(60px,13vw,170px);line-height:1.1}.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--ink)}
+.cimitero{opacity:.5;text-decoration:line-through}.prigione{opacity:.7}#qr{background:#fff;padding:12px;width:max-content}.code{font-size:48px;letter-spacing:.15em}button svg{width:24px;height:24px}</style></head><body><main id="app">Carico…</main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>var X=(a,...v)=>a.raw?String.raw({raw:a},...v):a;</script>
+<script src="js/dati.js"></script>
 <script>
 // Configurazione del progetto Firebase cosanostra-multi
 const firebaseConfig = {
@@ -54,13 +65,13 @@ async function start(){
   const q=(new URLSearchParams(location.search).get('s')||'').toUpperCase();
   show(`${LOGO}<h2>Entra in una partita</h2>
   <input id="c" placeholder="Codice sessione" value="${esc(q)}" maxlength="5"><input id="n" placeholder="Il tuo nome" maxlength="20">
-  <button id="go">Entra</button><p id="err"></p>
+  <button class="primary-action" id="go">Entra</button><p id="err"></p>
   <h2>Nuova partita (dispositivo master)</h2>
   <label>Minuti fase segreta<input id="t1" type="number" value="3" min="1"></label>
   <label>Minuti udienza pubblica<input id="t2" type="number" value="5" min="1"></label>
   <label>Minuti votazione<input id="t3" type="number" value="3" min="1"></label>
   <label>Atti (notti)<input id="na" type="number" value="6" min="4" max="8"></label>
-  <button id="new">Crea la partita</button>`);
+  <button class="dark-action" id="new">Crea la partita</button>`);
   $('go').onclick=async()=>{
     const c=$('c').value.trim().toUpperCase(), name=$('n').value.trim();
     if(c.length!==5||!name) return $('err').textContent='Scrivi il codice di 5 caratteri e il tuo nome.';
@@ -81,7 +92,7 @@ function host(c){
   isHost=true;code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c,host:true}));
   ref.child('seats').on('value',s=>{seats=s.val()||{};drawHost()});
   ref.child('secret').on('value',s=>secret=s.val()||{});
-  ref.child('actions').on('value',s=>{acts=s.val()||{};drawHost()});
+  ref.child('actions').on('value',s=>{acts=s.val()||{};react();drawHost()});
   ref.child('pub').on('value',s=>{pub=s.val();drawHost()});
   setInterval(()=>{if(pub&&pub.ends){if($('clock'))$('clock').textContent=clock();if(Date.now()+offset>=pub.ends)next()}},500);
 }
@@ -92,7 +103,7 @@ function drawHost(){
     show(`<div class="two"><section><h2>Inquadra per entrare</h2><div id="qr"></div>
     <p>oppure scrivi il codice sessione</p><div class="code">${code}</div></section>
     <section><h2>Giocatori: ${n}</h2>${list(seats).map(([,p])=>`<div class="row">${esc(p.name)}</div>`).join('')}
-    <button id="deal" ${n<6||n>15?'disabled':''}>${n<6?'Servono almeno 6 giocatori':n>15?'Massimo 15 giocatori':'Mescola i ruoli e inizia'}</button></section></div>`);
+    <button class="primary-action" id="deal" ${n<6||n>15?'disabled':''}>${n<6?'Servono almeno 6 giocatori':n>15?'Massimo 15 giocatori':'Mescola i ruoli e inizia'}</button></section></div>`);
     new QRCode($('qr'),{text:url,width:220,height:220});
     $('deal').onclick=deal;return;
   }
@@ -100,7 +111,7 @@ function drawHost(){
   show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>Atto ${pub.night} di ${pub.acts}</p>
   ${pub.ends?`<div class="timer" id="clock">${clock()}</div>`:''}<p>${esc(pub.msg)}</p>
   ${pub.phase!=='udienza'&&pub.ends?`<p>Scelte ricevute: ${n}</p>`:''}
-  ${pub.ends?'<button id="skip">Chiudi la fase ora</button>':'<button id="end">Nuova partita</button>'}</section>
+  ${pub.ends?'<button class="secondary-action" id="skip">Chiudi la fase ora</button>':'<button class="dark-action" id="end">Nuova partita</button>'}</section>
   <section><h2>Giocatori</h2>${players().map(([,p])=>`<div class="row ${p.status}"><span>${esc(p.name)}</span><span>${p.status==='gioco'?'in gioco':p.status}</span></div>`).join('')}</section></div>`);
   if($('skip'))$('skip').onclick=next;
   if($('end'))$('end').onclick=()=>{sessionStorage.removeItem('cn');location.reload()};
@@ -117,29 +128,62 @@ async function deal(){
   const police=ids.filter(id=>sec[id].role==='Poliziotto').map(id=>pl[id].name).join(', ');
   ids.filter(id=>sec[id].role==='Magistrato').forEach(id=>sec[id].mates=police);
   await ref.child('secret').set(sec);
-  await ref.child('pub').update({players:pl,...phase('segreta',1),msg:'Ognuno fa la sua scelta sul proprio telefono.'});
+  await ref.child('pub').update({players:pl,...phase('segreta',1),...census(pl),msg:'Ognuno fa la sua scelta sul proprio telefono.'});
 }
+const census=pl=>{const has={};let mag=null;for(const id in pl)if(pl[id].status==='gioco'){const r=secret[id].role;has[r]=(has[r]||0)+1;if(r==='Magistrato')mag=id}return{has,mag}};
 const phase=(f,night)=>({phase:f,night,step:night+'_'+f,ends:Date.now()+offset+pub.min[f]*60000});
 
+const MOB=r=>r==='Boss'||r==='Mafioso';
+const by=r=>Object.keys(pub.players).filter(id=>free(id)&&secret[id]?.role===r);
+const boss=()=>by('Boss')[0]||by('Mafioso')[0];
+function react(){
+  if(!pub||!pub.ends||!Object.keys(secret).length)return;
+  const a=(acts[pub.night]||{})[pub.phase]||{}, N=pub.night, up={}, nm=id=>pub.players[id].name;
+  const police=by('Poliziotto'), mag=by('Magistrato')[0], b=boss();
+  // le soffiate arrivano a Magistrato e Poliziotti
+  for(const x of Object.values(a)) if(x.tip&&pub.players[x.tip.t]) for(const id of [mag,...police]) if(id) up[id+'/tip']={...x.tip,night:N};
+  if(pub.phase==='segreta'){
+    const t=a[b]?.t;
+    if(t){
+      by('Mafioso').filter(id=>id!==b).forEach(id=>up[id+'/boss']={t,night:N});
+      const cit=by('Cittadino');
+      if(cit.length&&!cit.some(id=>secret[id].seen?.night===N)){
+        const mob=[...by('Boss'),...by('Mafioso')], m=mob[Math.random()*mob.length|0];
+        up[cit[Math.random()*cit.length|0]+'/seen']={night:N,text:Math.random()<.5?`Hai visto movimenti sospetti vicino a casa di ${nm(t)}.`:`Hai sentito parlare di affari loschi: un nome iniziava per «${nm(m)[0]}».`};
+      }
+    }
+    if(a[mag]?.orders) police.forEach(id=>up[id+'/orders']={list:a[mag].orders,night:N});
+    if(Object.keys(pub.players).filter(free).every(id=>a[id]?.done)&&pub.ends-Date.now()-offset>5000)
+      ref.child('pub/ends').set(Date.now()+offset+5000);
+  }
+  if(Object.keys(up).length)ref.child('secret').update(up);
+}
 async function next(){
   if(busy)return;busy=true;
   try{
     const a=(acts[pub.night]||{})[pub.phase]||{}, pl=JSON.parse(JSON.stringify(pub.players)), name=id=>pl[id].name;
-    const by=r=>Object.keys(pl).filter(id=>free(id)&&secret[id].role===r);
     let up, msg='';
     if(pub.phase==='segreta'){
-      const boss=by('Boss')[0], hit=[boss,...by('Mafioso')].map(id=>a[id]).find(t=>t&&free(t));
-      const saved=by('Poliziotto').map(id=>a[id]);
-      for(const id of by('Magistrato')) if(a[id]&&pl[a[id]]){
-        const bad=['Boss','Mafioso'].includes(secret[a[id]].role);
-        await ref.child(`secret/${id}/note`).set(`Indagine: ${name(a[id])} ${bad?'ha':'non ha'} legami con la Mafia.`);
+      const b=boss(), t=a[b]?.t, hands=by('Mafioso').filter(id=>id!==b);
+      const who=[...hands,b].find(id=>a[id]?.a==='attacco');
+      const cops=by('Poliziotto').map(id=>({id,...a[id]})).filter(c=>c.t);
+      if(!who||!t||!free(t)) msg='Cronaca: notte tranquilla.';
+      else{
+        const w=a[who].s;
+        if(cops.some(c=>c.k==='perquisizione'&&(c.t===t||c.t===who))) msg='Cronaca: una perquisizione ha fatto saltare un piano della Mafia.';
+        else if(secret[t].role==='Poliziotto'){
+          const r=Math.random();
+          if(r<.5){pl[t].status='cimitero';msg=`Cronaca: l'agente ${name(t)} è caduto.`}
+          else if(r<.75){pl[who].status='prigione';msg=`Cronaca: agguato alla Polizia, arrestato ${name(who)}.`}
+          else msg="Cronaca: un agente è sfuggito a un agguato.";
+        }else if(cops.some(c=>c.k==='difesa'&&c.t===t&&(c.s==='giubbotto'?w==='rivoltella':c.s==='cane'?w!=='rivoltella':w!=='veleno')))
+          msg='Cronaca: la Polizia ha sventato un attentato.';
+        else{pl[t].status='cimitero';msg=`Cronaca: ${name(t)} è stato ucciso (${SG[w][1].toLowerCase()}).`}
       }
-      if(hit&&!saved.includes(hit)){pl[hit].status='cimitero';msg=`Cronaca: ${name(hit)} è stato ucciso.`}
-      else msg=hit?'Cronaca: la Polizia ha sventato un attentato.':'Cronaca: notte tranquilla.';
       up=phase('udienza',pub.night);
     }else if(pub.phase==='udienza'){up=phase('voto',pub.night);msg='La giuria popolare vota chi arrestare.'}
     else{
-      const n={};Object.entries(a).forEach(([v,t])=>{if(free(v)&&free(t))n[t]=(n[t]||0)+1});
+      const n={};Object.entries(a).forEach(([v,{t}])=>{if(free(v)&&free(t))n[t]=(n[t]||0)+1});
       const top=Object.entries(n).sort((x,y)=>y[1]-x[1]);
       if(top[0]&&(!top[1]||top[0][1]>top[1][1])){pl[top[0][0]].status='prigione';msg=`${name(top[0][0])} va in prigione.`}
       else msg='Nessun arresto: parità o nessun voto.';
@@ -152,7 +196,7 @@ async function next(){
     else if(mafia>=alive.length-mafia)win='La mafia domina la città.';
     else if(pub.phase==='voto'&&pub.night>=pub.acts)win='Atti terminati: la Mafia è ancora in libertà e vince.';
     if(win)up={phase:'fine',step:'fine',ends:null};
-    await ref.child('pub').update({...up,players:pl,msg:(msg+' '+win).trim()});
+    await ref.child('pub').update({...up,...census(pl),players:pl,msg:(msg+' '+win).trim()});
   }finally{busy=false}
 }
 
@@ -163,23 +207,69 @@ function join(c){
   ref.child('pub').on('value',s=>{const v=s.val();if(!pub||v.step!==pub.step)choice=null;pub=v;draw()});
   setInterval(()=>{if(pub&&pub.ends&&$('clock'))$('clock').textContent=clock()},500);
 }
+let form={}, step='';
+const BRIEF=r=>(typeof jt!=='undefined'&&jt[r])||{};
+const pick=(f,opts)=>`<div>${opts.map(([v,l])=>`<button class="${form[f]===v?'dark-action':'secondary-action'}" data-f="${f}" data-v="${v}">${l}</button>`).join('')}</div>`;
+const gear=a=>a.map(k=>[k,SG[k][0]+' '+SG[k][1]]);
 function draw(){
   if(!pub)return;
-  if(pub.phase==='lobby')return show(LOGO+'<h2>Sei dentro</h2><p>Aspetta che il master avvii la partita.</p>');
-  if(!mine)return;
-  const me=pub.players[uid], f=pub.phase, r=mine.role;
+  if(pub.phase==='lobby')return show(LOGO+'<p class="action-help">Sei dentro. Aspetta che il master avvii la partita.</p>');
+  if(!mine||!pub.players)return;
+  if(step!==pub.step){step=pub.step;form={}}
+  const me=pub.players[uid], f=pub.phase, r=mine.role, N=pub.night;
   if(!me)return show('<p>Non fai parte di questa partita.</p>');
-  let ask='';
-  if(free(uid)&&f==='segreta') ask={Boss:'Chi vuoi colpire?',Mafioso:'Proponi un bersaglio (decide il Boss)',Magistrato:'Su chi indaghi?',Poliziotto:'Chi proteggi?',Cittadino:'Di chi sospetti?'}[r];
-  if(free(uid)&&f==='voto') ask='Chi deve andare in prigione?';
-  show(`<h2>${PHASES[f]}</h2>${pub.ends?`<div class="timer" id="clock">${clock()}</div>`:''}<p>${esc(pub.msg)}</p>
-  <details><summary>Il tuo ruolo (tocca, di nascosto)</summary><p><b>${r}</b>${mine.mates?`<br>${r==='Magistrato'?'Poliziotti':'Scagnozzi'}: ${esc(mine.mates)}`:''}<br>${esc(mine.note)}</p></details>
-  ${free(uid)?'':`<p>Sei ${me.status==='prigione'?'in prigione':'al cimitero'}.</p>`}
-  ${ask?`<h2>${ask}</h2>${players().filter(([id])=>free(id)&&(id!==uid||r==='Poliziotto'&&f==='segreta')).map(([id,p])=>`<button data-id="${id}" class="${choice===id?'on':''}">${esc(p.name)}</button>`).join('')}`:''}
-  ${f==='udienza'?'<p>Discutete ad alta voce: difendetevi e accusate.</p>':''}`);
-  app.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
-    ref.child(`actions/${pub.night}/${f}/${uid}`).set(b.dataset.id).then(()=>{choice=b.dataset.id;draw()},()=>alert('Tempo scaduto.'));
-  });
+  const nm=id=>esc(pub.players[id]?.name), ppl=(self)=>players().filter(([id])=>free(id)&&(self||id!==uid)).map(([id,p])=>[id,esc(p.name)]);
+  const wait=m=>`<p class="witness-note">${m}</p>`;
+  const hasRole=x=>(pub.has||{})[x];
+  let ask='', ready=false;
+  if(free(uid)&&f==='segreta'){
+    const solo=r==='Boss'&&!hasRole('Mafioso'), acting=r==='Mafioso'&&!hasRole('Boss');
+    if(r==='Boss'||acting){
+      ask='<h2>Chi è il bersaglio di stanotte?</h2>'+pick('t',ppl());
+      if(solo||acting) ask+=pick('a',[['attacco','Attacco'],['astenuto','Astieniti']])+(form.a==='attacco'?pick('s',gear(cnArmi(N))):'');
+      ready=form.t&&(!(solo||acting)||form.a==='astenuto'||form.s);
+    }else if(r==='Mafioso'){
+      if(mine.boss?.night!==N) ask=wait('Attendi che il Boss ti comunichi il bersaglio…');
+      else{ask=`<h2>Il Boss indica ${nm(mine.boss.t)}</h2>`+pick('a',[['attacco','Attacco'],['astenuto','Astieniti']])+(form.a==='attacco'?pick('s',gear(cnArmi(N))):'');ready=form.a==='astenuto'||form.s}
+    }else if(r==='Magistrato'){
+      const n=hasRole('Poliziotto')||0;
+      for(let i=0;i<n;i++)ask+=`<h2>Obiettivo ${n>1?i+1:''} per la Polizia</h2>`+pick('t'+i,ppl(true))+pick('k'+i,[['difesa','🛡️ Difesa'],['perquisizione','🔍 Perquisizione']]);
+      ready=[...Array(n).keys()].every(i=>form['t'+i]&&form['k'+i])&&Object.values(form).filter(v=>v==='perquisizione').length<2;
+      if(!n){ask=wait('Nessun Poliziotto in servizio.');ready=true}
+    }else if(r==='Poliziotto'){
+      const boss_=hasRole('Magistrato');
+      if(boss_&&mine.orders?.night!==N) ask=wait('Attendi gli obiettivi del Magistrato…');
+      else{
+        const L=boss_?mine.orders.list:[], tip=mine.tip?.night===N?mine.tip.t:null;
+        const ids=boss_?[...new Set([...L.map(o=>o.t),pub.mag,tip].filter(x=>x&&free(x)))]:ppl(true).map(x=>x[0]);
+        ask=(L.length?wait('Il Magistrato indica: '+L.map(o=>`${nm(o.t)} (${o.k})`).join(', ')):'')+'<h2>Su chi intervieni?</h2>'+pick('t',ids.map(i=>[i,nm(i)]))
+          +pick('k',[['difesa','🛡️ Difesa'],['perquisizione','🔍 Perquisizione']])+(form.k==='difesa'?pick('s',gear(PS)):'');
+        ready=form.t&&(form.k==='perquisizione'||form.s);
+      }
+    }else{ask='<h2>Di chi sospetti?</h2>'+pick('t',[...ppl(),['-','Nun sacciu nenti']]);ready=form.t}
+  }
+  if(free(uid)&&f==='voto'){ask='<h2>Chi deve andare in prigione?</h2>'+pick('t',ppl());ready=form.t}
+  const seen=free(uid)&&mine.seen?.night===N?mine.seen:null;
+  const witness=seen?`<div class="secret-result tone-blue"><b>Sei testimone oculare.</b><p>${esc(seen.text)}</p>
+    ${mine.tipSent===N?'<p>Soffiata inviata.</p>':`<p>Fai la soffiata ora, oppure tieni l'informazione per le fasi successive.</p>${pick('w',ppl())}${pick('wk',[['pericolo','In pericolo'],['sospetto','Sospetto']])}<button class="primary-action" id="tip" ${form.w&&form.wk?'':'disabled'}>Fai la soffiata alla polizia</button>`}</div>`:'';
+  show(`<p class="eyebrow">${PHASES[f]}</p>${pub.ends?`<div class="timer" id="clock">${clock()}</div>`:''}<p class="action-help">${esc(pub.msg)}</p>
+  <details><summary>Il tuo ruolo (tocca, di nascosto)</summary><h2>${r}</h2><p>${esc(BRIEF(r).brief)}</p>${mine.mates?`<p>${r==='Magistrato'?'Poliziotti':'Scagnozzi'}: ${esc(mine.mates)}</p>`:''}</details>
+  ${mine.tip?`<div class="secret-result tone-blue">Soffiata: ${nm(mine.tip.t)} sembra ${mine.tip.k==='pericolo'?'in pericolo':'sospetto'}.</div>`:''}
+  ${free(uid)?'':`<p>Sei ${me.status==='prigione'?'in prigione':'al cimitero'}.</p>`}${witness}
+  ${done===pub.step?wait('Scelta inviata.'):ask+(ask&&f!=='udienza'?`<button class="primary-action" id="ok" ${ready?'':'disabled'}>Conferma</button>`:'')}
+  ${f==='udienza'?'<p class="action-help">Discutete ad alta voce: difendetevi e accusate.</p>':''}`);
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{form[b.dataset.f]=b.dataset.v;draw()});
+  const send=o=>ref.child(`actions/${N}/${f}/${uid}`).update(o);
+  const fail=()=>alert('Tempo scaduto.');
+  if($('ok'))$('ok').onclick=()=>{
+    const o={done:true};
+    if(r==='Magistrato'&&f==='segreta')o.orders=Object.keys(form).filter(k=>/^t\d/.test(k)).map(k=>({t:form[k],k:form['k'+k.slice(1)]}));
+    else for(const k of ['t','a','s','k'])if(form[k])o[k]=form[k];
+    const at=pub.step;send(o).then(()=>{done=at;draw()},fail);
+  };
+  if($('tip'))$('tip').onclick=()=>send({tip:{t:form.w,k:form.wk}}).then(()=>{mine.tipSent=N;sessionStorage.setItem('cnTip'+code,N);draw()},fail);
+  if(+sessionStorage.getItem('cnTip'+code)===N&&seen&&mine.tipSent!==N){mine.tipSent=N;draw()}
 }
+let done='';
 start().catch(e=>show('Errore: '+esc(e.message)));
 </script></body></html>
