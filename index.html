@@ -7287,6 +7287,15 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 .linea.off{color:var(--red)}.linea.off i{background:var(--red);animation:none}
 @keyframes pulsa{0%{box-shadow:0 0 0 0 #2fae5599}100%{box-shadow:0 0 0 10px #2fae5500}}
 #n,#nn{text-transform:uppercase}#n::placeholder{text-transform:none}
+.tasti{display:flex;gap:10px}
+.cronaca{width:min(100%,900px);margin:auto;text-align:center}.cronaca h1{margin:0 0 16px}.cronaca .notizia{font:italic clamp(1.4rem,3.5vw,2.6rem)/1.4 Georgia,serif;margin:0 0 16px}
+.cronaca .verdetto{font:700 clamp(2rem,6vw,4rem)/1.15 var(--font-condensed);text-transform:uppercase;color:#d9473a;margin:0 0 20px}
+.cronaca ul{list-style:none;padding:0;margin:0 0 20px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.cronaca li{border:2px solid;border-radius:3px;padding:6px 12px;display:flex;gap:10px;align-items:baseline}.cronaca li span{opacity:.7;font-size:.85rem}
+.cronaca li.cimitero b,.cronaca li.prigione b{text-decoration:line-through}.cronaca .primary-action{width:min(100%,460px)}
+#app .pausa.verbale{justify-content:flex-start;overflow:auto;background:#201f1b}
+.ovl h3{margin:18px 0 6px;font:700 1.1rem var(--font-condensed);text-transform:uppercase}
+@media(max-width:480px){#app .ph{gap:5px;padding-left:8px;padding-right:8px}#app .ph:has(.gear) .fs{width:36px;height:36px;padding:6px}#app .ph:has(.gear) .mini span{font-size:1.5rem}#app .ph:has(.gear) .mini small{display:none}
+#app .ph:has(.gear) .pname{flex:0 1 auto;min-width:4.5em;max-width:26vw;padding:6px}#app .ph:has(.gear) .pphase{font-size:.7rem;min-width:0}#app .ph:has(.gear) .pclock svg{height:22px}}
 .attesa .dentro{text-align:center;font:700 1.1rem var(--font-condensed);text-transform:uppercase;color:var(--red);margin:0 0 18px}
 .attesa .home-story{margin-bottom:22px;font-size:1.05rem}
 .attesa ul{list-style:none;margin:0 0 20px;padding:0}.attesa li{display:flex;gap:16px;padding:14px 4px;border-top:1px solid var(--line)}
@@ -7513,21 +7522,25 @@ const LOGOSRC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAw8AAACvCAIAAAA0SnX
 const HEAD=`<header class="app-header" style="justify-content:center;background:#201f1b"><img src="${LOGOSRC}" alt="Cosa Nostra Multiplayer" style="width:100%;max-width:360px"></header>`;
 const FS='<button type="button" class="fs" aria-label="Attiva o disattiva lo schermo intero"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>';
 function header(){
-  if(isHost||!pub||pub.phase==='lobby'||!pub.players?.[uid]) return HEAD.replace('</header>',FS+'</header>');
+  const G=isHost&&pub&&pub.hp===uid?GEAR:'';
+  if(board()||!pub||pub.phase==='lobby'||!pub.players?.[uid]) return HEAD.replace('</header>',(G?'<span class="tasti">'+G+FS+'</span>':FS)+'</header>');
   return `<header class="app-header ph"><div class="mini"><span>C..<i>N!</i></span><small>MULTIPLAYER</small></div><b class="pname">${esc(pub.players[uid].name)}</b>
   <div class="pphase">${pub.phase==='fine'?'':`Atto ${pub.night} - `}<strong>${{segreta:'Fase segreta',udienza:'Udienza',voto:'Votazione',fine:'Fine partita'}[pub.phase]}</strong></div>
-  <div class="pclock" id="clock" role="timer">${pub.ends?lcd(clock()):''}</div>${FS}</header>`;
+  <div class="pclock" id="clock" role="timer">${pub.ends?lcd(clock()):''}</div>${G}${FS}</header>`;
 }
-const show=h=>{app.classList.remove('home-on');app.classList.toggle('wide',isHost);paint();app.innerHTML=header()+'<main class="page-enter">'+h+'</main>'};
-const paint=()=>{for(const f of ['segreta','udienza','voto'])app.classList.toggle('h-'+f,isHost&&pub?.phase===f)};
-document.addEventListener('click',e=>{if(!e.target.closest('.fs'))return;
+const show=h=>{app.classList.remove('home-on');app.classList.toggle('wide',isHost||isTV);paint();app.innerHTML=header()+'<main class="page-enter">'+h+'</main>'};
+const paint=()=>{for(const f of ['segreta','udienza','voto'])app.classList.toggle('h-'+f,board()&&pub?.phase===f&&!pub.report)};
+const GEAR='<button type="button" class="fs gear" aria-label="Impostazioni partita"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-2.900 1.200V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-2.900-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.700 1.700 0 0 0-1.2-2.900H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.700 1.700 0 0 0 2.900-1.200V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.800l-.1.100a1.700 1.700 0 0 0 1.2 2.900h.1a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.5 1z"/></svg></button>';
+/* il tabellone e' la schermata comune: master che non gioca, oppure TV */
+const board=()=>isTV||(isHost&&!(pub&&pub.hp===uid));
+document.addEventListener('click',e=>{if(e.target.closest('.gear'))return settings();if(!e.target.closest('.fs'))return;
   const d=document, el=d.documentElement;
   if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
   else if(el.requestFullscreen||el.webkitRequestFullscreen)(el.requestFullscreen||el.webkitRequestFullscreen).call(el);
   else alert('Questo browser non permette lo schermo intero. Su iPhone usa Condividi, poi Aggiungi alla schermata Home.');
 });
 const list=o=>Object.entries(o||{});
-let db, uid, code, ref, offset=0, pub, seats={}, secret={}, acts={}, mine, choice, busy=false, isHost=false;
+let db, uid, code, ref, offset=0, pub, seats={}, secret={}, acts={}, mine, choice, busy=false, isHost=false, isTV=false;
 
 const clock=()=>{const s=Math.max(0,Math.ceil(msLeft()/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const msLeft=()=>pub.paused??(pub.ends-Date.now()-offset);
@@ -7558,6 +7571,9 @@ async function online(master){
 }
 function start(){
   const u=new URLSearchParams(location.search), q=(u.get('s')||'').toUpperCase(), k=(u.get('p')||'').toUpperCase();
+  const t=(u.get('tv')||'').toUpperCase().replace(/[^A-Z0-9]/g,''), old=sessionStorage.getItem('cnTV');
+  if(t.length===9)return tv(t.slice(0,5),t.slice(5));
+  if(old&&!q){const v=JSON.parse(old);return tv(v.code,v.key)}
   q&&k?claim(q,k):q&&!sessionStorage.getItem('cn')?joinPage(q):home();
 }
 const BACK='<button class="secondary-action" id="back">Indietro</button>';
@@ -7570,11 +7586,12 @@ function home(){
   <button class="primary-action" id="hn"><b>+</b><span>Nuova partita (Master)</span></button>
   <button class="secondary-action" id="hj"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="13"/><path d="m30 30 12 12"/></svg><span>Unisciti ad una partita</span></button>
   <button class="secondary-action" id="hb"><b>&#8635;</b><span>Riprendi da un backup (Master)</span></button>
+  <button class="secondary-action" id="htv"><b>&#9635;</b><span>Schermo TV</span></button>
   <input type="file" id="bk" accept=".json,application/json" hidden></section>
   <p class="home-story">${esc(STORY)}</p></main>`;
   if(saved()){$('hr').insertAdjacentHTML('beforebegin',`<button class="primary-action" id="res">${saved().host?'Rientra come Master ('+esc(saved().code)+')':'Riprendi la partita in corso'}</button>`);
     $('res').onclick=async()=>{const v=saved();if(await online(v.host))v.host?host(v.code):join(v.code)}}
-  $('hn').onclick=newPage;$('hb').onclick=()=>$('bk').click();$('bk').onchange=e=>e.target.files[0]&&restore(e.target.files[0]);$('hj').onclick=()=>joinPage('');$('hr').onclick=rules;
+  $('hn').onclick=newPage;$('htv').onclick=tvPage;$('hb').onclick=()=>$('bk').click();$('bk').onchange=e=>e.target.files[0]&&restore(e.target.files[0]);$('hj').onclick=()=>joinPage('');$('hr').onclick=rules;
 }
 function rules(){
   app.insertAdjacentHTML('beforeend','<div class="modal-backdrop" id="rm">'+$('reg').innerHTML+'</div>');
@@ -7602,22 +7619,27 @@ function joinPage(q){
     catch(e){$('err').textContent='Ingresso rifiutato: controlla il codice. A partita iniziata non si entra.'}
   };
 }
+const RULES=[['cj','La giustizia trionfa',['all','Intera mafia dietro le sbarre'],['boss','Boss arrestato o morto in azione']],['cm','La mafia domina la città',['majority','Mafia in maggioranza sui cittadini'],['elect','Boss o mafioso eletto Magistrato']],['cp','Nuovo Poliziotto quando arrestato',['1','Sì'],['','No']],['cb','Nuovo Boss quando arrestato',['1','Sì'],['','No']]];
+const ruleSelects=(v={})=>RULES.map(([i,l,...o])=>`<label class="select-field"><span>${l}</span><select id="${i}">${o.map(([x,t])=>`<option value="${x}" ${v[i]===x?'selected':''}>${t}</option>`).join('')}</select></label>`).join('');
+const readRules=()=>({justice:$('cj').value,mafia:$('cm').value,newPolice:!!$('cp').value,newBoss:!!$('cb').value});
 function newPage(){
   show(`<h2>Nuova partita (dispositivo master)</h2>
+  <label>Il tuo nome, se giochi anche tu<input id="mn" maxlength="20" placeholder="Lascia vuoto se fai solo il master"></label>
   <label>Minuti fase segreta<input id="t1" type="number" value="3" min="1"></label>
   <label>Minuti udienza pubblica<input id="t2" type="number" value="5" min="1"></label>
   <label>Minuti votazione<input id="t3" type="number" value="2" min="1"></label>
   <label>Atti (notti)<input id="na" type="number" value="6" min="4" max="8"></label>
   <h2 class="cfg-title">Configura le regole di fine partita e sostituzione ruolo</h2>
-  ${[['cj','La giustizia trionfa',['all','Intera mafia dietro le sbarre'],['boss','Boss arrestato o morto in azione']],['cm','La mafia domina la città',['majority','Mafia in maggioranza sui cittadini'],['elect','Boss o mafioso eletto Magistrato']],['cp','Nuovo Poliziotto quando arrestato',['1','Sì'],['','No']],['cb','Nuovo Boss quando arrestato',['1','Sì'],['','No']]].map(([i,l,...o])=>`<label class="select-field"><span>${l}</span><select id="${i}">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`).join('')}
+  ${ruleSelects()}
   <button class="dark-action" id="new">Crea la partita</button>${BACK}`);
   $('back').onclick=home;
   $('new').onclick=async()=>{
     if(!await online(true))return;
-    const c=rnd(5);
+    const c=rnd(5), mn=$('mn').value.trim().toLocaleUpperCase('it');
     const min={segreta:+$('t1').value||3,udienza:+$('t2').value||5,voto:+$('t3').value||2};
     await db.ref(`rooms/${c}/host`).set(uid);
-    await db.ref(`rooms/${c}/pub`).set({phase:'lobby',step:'lobby',night:0,min,cfg:{justice:$('cj').value,mafia:$('cm').value,newPolice:!!$('cp').value,newBoss:!!$('cb').value},acts:Math.min(8,Math.max(4,+$('na').value||6))});
+    await db.ref(`rooms/${c}/pub`).set({phase:'lobby',step:'lobby',night:0,min,cfg:readRules(),...(mn?{hp:uid}:{}),acts:Math.min(8,Math.max(4,+$('na').value||6))});
+    if(mn)await db.ref(`rooms/${c}/seats/${uid}`).set({name:mn});
     host(c);
   };
 }
@@ -7626,7 +7648,7 @@ function newPage(){
 let keys={}, presence={}, asks={}, moving=false;
 function pause(on){
   if(!pub.ends||on===(pub.paused!=null))return Promise.resolve();
-  return ref.child('pub').update(on?{paused:Math.max(1000,msLeft())}:{paused:null,ends:Date.now()+offset+pub.paused}).then(()=>{if(!on)react()});
+  return ref.child('pub').update(on?{paused:Math.max(1000,msLeft())}:{paused:null,report:null,ends:Date.now()+offset+pub.paused}).then(()=>{if(!on)react()});
 }
 function box(h){
   document.querySelector('.ovl')?.remove();
@@ -7638,17 +7660,17 @@ const NAMEBOX=n=>`<h2>Nome giocatore</h2><input id="nn" maxlength="20" value="${
 const taken=(all,id,n)=>list(all).some(([i,p])=>i!==id&&p.name.toLowerCase()===n.toLowerCase());
 function seatBox(id){
   if(!seats[id])return;
-  const o=box(NAMEBOX(seats[id].name)+'<button class="dark-action" id="rm">Rimuovi dalla sala</button>');
+  const o=box(NAMEBOX(seats[id].name)+(id===pub.hp?'':'<button class="dark-action" id="rm">Rimuovi dalla sala</button>'));
   o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim().toLocaleUpperCase('it');
     if(!n||taken(seats,id,n))return o.querySelector('#ne').textContent='Nome vuoto o già usato.';
     await ref.child(`seats/${id}/name`).set(n);o.remove()};
-  o.querySelector('#rm').onclick=async()=>{await ref.child('seats/'+id).remove();o.remove()};
+  if(id!==pub.hp)o.querySelector('#rm').onclick=async()=>{await ref.child('seats/'+id).remove();o.remove()};
 }
 function playerBox(id){
   const p=pub.players[id];if(!p)return;
   if(!keys[id]){keys[id]=rnd(4);ref.child('keys/'+id).set(keys[id])}
-  const o=box(NAMEBOX(p.name)+`<h2>Ricollega</h2><p>Inquadra con il telefono che deve controllare <b>${esc(p.name)}</b>, oppure scrivi il codice in «Unisciti ad una partita».</p><div class="qrbox"></div><div class="code" style="font-size:30px">${code}-${keys[id]}</div><p><small>Mostralo solo a questo giocatore: dà accesso al suo ruolo segreto.</small></p>`);
-  new QRCode(o.querySelector('.qrbox'),{text:location.origin+location.pathname+'?s='+code+'&p='+keys[id],width:220,height:220});
+  const o=box(NAMEBOX(p.name)+(id===pub.hp?'':`<h2>Ricollega</h2><p>Inquadra con il telefono che deve controllare <b>${esc(p.name)}</b>, oppure scrivi il codice in «Unisciti ad una partita».</p><div class="qrbox"></div><div class="code" style="font-size:30px">${code}-${keys[id]}</div><p><small>Mostralo solo a questo giocatore: dà accesso al suo ruolo segreto.</small></p>`));
+  if(id!==pub.hp)new QRCode(o.querySelector('.qrbox'),{text:location.origin+location.pathname+'?s='+code+'&p='+keys[id],width:220,height:220});
   o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim().toLocaleUpperCase('it');
     if(!n||taken(pub.players,id,n))return o.querySelector('#ne').textContent='Nome vuoto o già usato.';
     await rename(id,n);o.remove()};
@@ -7668,7 +7690,7 @@ async function claims(){
   try{
     const room=(await ref.get()).val()||{}, k=room.keys||{};
     const old=Object.keys(k).find(i=>k[i]===v.key&&room.pub.players?.[i]);
-    if(!old||(old!==nu&&room.pub.players[nu]))await ref.child(`claims/${nu}/ok`).set(false);
+    if(!old||(old!==nu&&(room.pub.players[nu]||old===room.pub.hp)))await ref.child(`claims/${nu}/ok`).set(false);
     else if(old===nu)await ref.child(`claims/${nu}/ok`).set(true);
     else{
       const swap=o=>o===undefined?null:JSON.parse(JSON.stringify(o).split(old).join(nu));
@@ -7701,6 +7723,7 @@ async function restore(f){
   catch(e){return alert('Questo file non è un backup valido.')}
   if(!await online(true))return;
   const c=rnd(5);
+  if(b.pub.hp&&b.pub.hp!==uid)b=JSON.parse(JSON.stringify(b).split(b.pub.hp).join(uid));
   try{
     await db.ref(`rooms/${c}/host`).set(uid);
     const p={...b.pub,stopped:null};
@@ -7717,16 +7740,28 @@ function host(c){
   ref.child('presence').on('value',s=>{presence=s.val()||{};drawHost()});
   ref.child('claims').on('value',s=>{asks=s.val()||{};claims()});
   ref.child('actions').on('value',s=>{acts=s.val()||{};react();drawHost()});
-  ref.child('pub').on('value',s=>{pub=s.val();drawHost()});
+  ref.child('tvkey').on('value',s=>{tvkey=s.val();if(!tvkey)ref.child('tvkey').set(rnd(4));else drawHost()});
+  ref.child('cmd').on('value',s=>{cmds=s.val()||{};commands()});
+  const pr=ref.child('presence/'+uid);
+  db.ref('.info/connected').on('value',s=>{linked=!!s.val();if(linked)pr.onDisconnect().remove().then(()=>pr.set(true)).catch(()=>{})});
+  awake();
+  ref.child('pub').on('value',s=>{pub=s.val();drawHost();commands()});
   setInterval(()=>{if(pub&&pub.ends){tick();if(pub.paused==null&&Date.now()+offset>=pub.ends)next()}},500);
 }
 function drawHost(){
   if(pub?.stopped){show('<h2>Partita salvata</h2><p>Conserva il file scaricato e non farlo vedere ai giocatori: contiene i ruoli.</p><button class="dark-action" id="hm">Torna alla home</button>');$('hm').onclick=()=>location.reload();return}
   if(!pub)return;
+  const gioco=pub.hp===uid;
+  if(gioco&&pub.phase!=='lobby'){
+    mine=secret[uid];
+    const sig=JSON.stringify([pub,mine]);
+    if(sig!==lastSig){lastSig=sig;draw()}
+    return;
+  }
   if(pub.phase==='lobby'){
     const n=list(seats).length, url=location.origin+location.pathname+'?s='+code;
     show(`<div class="lobby"><section><p>Inquadra per entrare</p><div id="qr"></div>
-    <p>oppure scrivi il codice sessione</p><div class="code">${code}</div><p>Giocatori: ${n}</p>
+    <p>oppure scrivi il codice sessione</p><div class="code">${code}</div><p>Codice Schermo TV: <b>${tvkey?code+'-'+tvkey:'…'}</b></p><p>Giocatori: ${n}</p>
     <button class="primary-action" id="deal" ${n<6||n>15?'disabled':''}>${n<6?'Servono almeno 6 giocatori':n>15?'Massimo 15 giocatori':'Mescola i ruoli e inizia'}</button>
     <div class="chips">${list(seats).map(([id,p])=>`<button type="button" data-seat="${id}" title="Modifica nome o rimuovi">${esc(p.name)} &#9998;</button>`).join('')}</div></section>
     <section><h2>Sommario fasi di gioco</h2>${[['segreta','Segreta',"La Mafia lavora all'ombra, le Autorità si organizzano per scortare il possibile bersaglio della mafia e la cittadinanza può segnalare sospetti e indiscrezioni."],
@@ -7735,23 +7770,124 @@ function drawHost(){
     <p class="fine">Questo è quanto: leggete bene e seguite le indicazioni che trovate scritte nel dispositivo. Buon divertimento e che vinca il migliore!</p></section></div>`);
     new QRCode($('qr'),{text:url,width:220,height:220});
     $('deal').onclick=deal;app.querySelectorAll('[data-seat]').forEach(b=>b.onclick=()=>seatBox(b.dataset.seat));
-    if(pub.count!==n)ref.child('pub/count').set(n);return;
+    const sala=list(seats).map(([,p])=>p.name);
+    if(pub.count!==n||JSON.stringify(pub.sala||[])!==JSON.stringify(sala))ref.child('pub').update({count:n,sala});return;
   }
+  if(pub.report||pub.phase==='fine'){show(cronaca(true));bindCronaca();return}
   const n=list((acts[pub.night]||{})[pub.phase]).length;
   show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>Atto ${pub.night} di ${pub.acts}</p>
   ${pub.ends?`<div class="timer" id="clock">${clock()}</div>`:''}<p>${esc(pub.msg)}</p>
   ${pub.phase!=='udienza'&&pub.ends?`<p>Scelte ricevute: ${n}</p>`:''}
   ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}
   <div class="ctrl">${pub.ends?`<button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Chiudi la fase ora</button>
-  <button class="secondary-action" id="save">Salva backup</button><button class="dark-action" id="stop">Interrompi partita</button>`:'<button class="dark-action" id="end">Nuova partita</button>'}</div></section>
+  <button class="secondary-action" id="save">Salva backup</button><button class="dark-action" id="stop">Interrompi partita</button><button class="secondary-action" id="opt">Impostazioni</button>`:'<button class="dark-action" id="end">Nuova partita</button>'}</div></section>
   <section><h2>Giocatori</h2>${players().map(([id,p])=>`<div class="row"><span class="${p.status}"><i class="dot ${presence[id]?'':'off'}" title="${presence[id]?'collegato':'disconnesso'}"></i>${esc(p.name)}${presence[id]?'':' <small>(disconnesso)</small>'}</span><span>${p.status==='gioco'?'in gioco':p.status}</span><button class="mng" data-pl="${id}">Gestisci</button></div>`).join('')}</section></div>`);
   if($('skip'))$('skip').onclick=next;
   if($('pause'))$('pause').onclick=()=>pause(pub.paused==null);
   if($('save'))$('save').onclick=backup;
   if($('stop'))$('stop').onclick=stopBox;
+  if($('opt'))$('opt').onclick=settings;
   app.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>playerBox(b.dataset.pl));
   if($('end'))$('end').onclick=()=>{forget();location.reload()};
 }
+/* ---------- CRONACA A TUTTO SCHERMO ---------- */
+const STATO={gioco:'in gioco',prigione:'in prigione',cimitero:'al cimitero'};
+function cronaca(comandi){
+  const fine=pub.phase==='fine', titolo={udienza:'Cronaca della notte',voto:"Chiusura dell'udienza",segreta:'Esito della votazione',fine:'Fine della partita'}[pub.phase];
+  const testo=pub.win?pub.msg.replace(pub.win,'').trim():pub.msg;
+  return `<div class="cronaca"><p class="eyebrow">${fine?'Verdetto finale':'Atto '+(pub.phase==='segreta'?pub.night-1:pub.night)+' di '+pub.acts}</p><h1>${titolo}</h1>
+  <p class="notizia">${esc(testo)}</p>${pub.win?`<p class="verdetto">${esc(pub.win)}</p>`:''}
+  <ul>${players().map(([,p])=>`<li class="${p.status}"><b>${esc(p.name)}</b><span>${STATO[p.status]}</span></li>`).join('')}</ul>
+  ${!comandi?(fine?'':'<p>In attesa della prossima fase…</p>'):`<button type="button" class="primary-action" data-avanti>${fine?(isTV?'Scollega lo schermo':'Nuova partita'):pub.phase==='segreta'?'Passa al nuovo atto ('+pub.night+')':'Passa alla prossima fase'}</button>`}</div>`;
+}
+function bindCronaca(){
+  const b=app.querySelector('[data-avanti]');if(!b)return;
+  b.onclick=()=>{
+    if(pub.phase==='fine'){isTV?sessionStorage.removeItem('cnTV'):forget();location.href=location.pathname;return}
+    isTV?send('resume'):pause(false)};
+}
+
+/* ---------- IMPOSTAZIONI (ingranaggio) ---------- */
+function settings(){
+  const lobby=pub.phase==='lobby', live=!!pub.ends;
+  const gente=lobby?list(seats).map(([id,p])=>[id,p.name]):players().map(([id,p])=>[id,p.name+(presence[id]?'':' (disconnesso)')]);
+  const o=box(`<h2>Impostazioni partita</h2>
+  ${live?`<button class="primary-action" id="s-pause">${pub.report?'Passa alla prossima fase':pub.paused!=null?'Riprendi il tempo':'Metti in pausa'}</button>${pub.paused==null?'<button class="secondary-action" id="s-skip">Chiudi la fase ora</button>':''}`:''}
+  <h3>Schermo TV</h3><p>Sulla TV apri il sito, scegli «Schermo TV» e scrivi:</p><div class="code" style="font-size:30px">${code}-${tvkey}</div>
+  <h3>Giocatori</h3>${gente.map(([id,n])=>`<button class="secondary-action" data-g="${id}">${esc(n)} &#9998;</button>`).join('')}
+  <h3>Regole e tempi</h3>${ruleSelects({cj:pub.cfg.justice,cm:pub.cfg.mafia,cp:pub.cfg.newPolice?'1':'',cb:pub.cfg.newBoss?'1':''})}
+  ${[['s-t1','Minuti fase segreta','segreta'],['s-t2','Minuti udienza','udienza'],['s-t3','Minuti votazione','voto']].map(([i,l,f])=>`<label>${l}<input id="${i}" type="number" min="1" value="${pub.min[f]/1}"></label>`).join('')}
+  <label>Atti (notti)<input id="s-na" type="number" min="4" max="8" value="${pub.acts}"></label>
+  <button class="dark-action" id="s-ok">Salva impostazioni</button><p id="s-msg"></p>
+  ${live?'<button class="secondary-action" id="s-save">Salva backup</button><button class="dark-action" id="s-stop">Interrompi partita</button>':''}`);
+  const q=i=>o.querySelector('#'+i);
+  if(q('s-pause'))q('s-pause').onclick=()=>{o.remove();pause(pub.paused==null)};
+  if(q('s-skip'))q('s-skip').onclick=()=>{o.remove();next()};
+  o.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>lobby?seatBox(b.dataset.g):playerBox(b.dataset.g));
+  q('s-ok').onclick=async()=>{
+    const m=(i,f)=>Math.max(1,+q(i).value||pub.min[f]);
+    await ref.child('pub').update({cfg:readRules(),min:{segreta:m('s-t1','segreta'),udienza:m('s-t2','udienza'),voto:m('s-t3','voto')},acts:Math.min(8,Math.max(4,+q('s-na').value||pub.acts))});
+    q('s-msg').textContent='Salvato. I nuovi tempi valgono dalla prossima fase.'};
+  if(q('s-save'))q('s-save').onclick=backup;
+  if(q('s-stop'))q('s-stop').onclick=stopBox;
+}
+
+/* ---------- SCHERMO TV ---------- */
+let tvkey, cmds={}, lastSig='', tvLink;
+async function awake(){try{await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(isHost||isTV))awake()});
+async function commands(){
+  if(!pub||!tvkey||moving||busy)return;
+  for(const [u,c] of list(cmds)){
+    if(c.ok!==undefined)continue;
+    delete cmds[u];
+    const r=ref.child('cmd/'+u);
+    if(c.do==='hello'){await r.child('ok').set(c.key===tvkey);continue}
+    await r.remove();
+    if(c.key!==tvkey||c.step!==pub.step)continue;
+    if(c.do==='pause')await pause(true);
+    else if(c.do==='resume')await pause(false);
+    else if(c.do==='next')await next();
+  }
+}
+const send=what=>tvLink.cmd.set({key:tvLink.key,do:what,step:pub.step}).catch(()=>alert('Comando non inviato: controlla la connessione.'));
+function tvPage(){
+  show(`<h2 class="cfg-title">Schermo TV</h2><input id="tc" placeholder="Codice Schermo TV (es. ABCDE-7KQ2)" maxlength="12">
+  <p class="action-help">Il codice si trova nella sala di attesa e nelle impostazioni del master.</p><button class="primary-action" id="go">Collega</button>${BACK}`);
+  $('back').onclick=home;
+  $('go').onclick=()=>{const c=$('tc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');c.length===9?tv(c.slice(0,5),c.slice(5)):alert('Il codice è di 9 caratteri.')};
+}
+async function tv(c,key){
+  if(!await online())return home();
+  show('<p class="action-help">Collegamento in corso… il dispositivo master deve essere acceso.</p><button class="secondary-action" id="back">Annulla</button>');
+  const cmd=db.ref(`rooms/${c}/cmd/${uid}`), room=db.ref('rooms/'+c+'/pub');
+  const via=m=>{cmd.off();sessionStorage.removeItem('cnTV');history.replaceState(null,'',location.pathname);if(m)alert(m);home()};
+  $('back').onclick=()=>via();
+  try{await cmd.set({key,do:'hello'})}catch(e){return via('Collegamento rifiutato: controlla il codice e le regole del database.')}
+  cmd.on('value',s=>{const v=s.val();
+    if(v?.ok===false)return via('Codice Schermo TV non valido.');
+    if(v?.ok!==true||isTV)return;
+    isTV=true;code=c;tvLink={cmd,key};sessionStorage.setItem('cnTV',JSON.stringify({code:c,key}));awake();
+    room.on('value',x=>{pub=x.val();drawTV()});
+    setInterval(tick,500);
+  });
+}
+function drawTV(){
+  if(!pub)return;
+  if(pub.stopped)return show('<h2>Partita sospesa</h2><p>Il master ha salvato la partita.</p>');
+  if(pub.phase==='lobby'){
+    show(`<div class="lobby"><section><p>Inquadra per entrare</p><div id="qr"></div><p>oppure scrivi il codice sessione</p><div class="code">${code}</div></section>
+    <section><h2>Giocatori in sala di attesa: ${pub.count||0}</h2><div class="chips">${(pub.sala||[]).map(n=>`<button type="button">${esc(n)}</button>`).join('')}</div></section></div>`);
+    new QRCode($('qr'),{text:location.origin+location.pathname+'?s='+code,width:220,height:220});return;
+  }
+  if(pub.report||pub.phase==='fine'){show(cronaca(true));bindCronaca();return}
+  show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>Atto ${pub.night} di ${pub.acts}</p><div class="timer" id="clock">${clock()}</div><p>${esc(pub.msg)}</p>
+  ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}<div class="ctrl"><button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Passa alla prossima fase</button></div></section>
+  <section><h2>Giocatori</h2>${players().map(([,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}</span><span>${STATO[p.status]}</span></div>`).join('')}</section></div>`);
+  $('pause').onclick=()=>send(pub.paused!=null?'resume':'pause');
+  $('skip').onclick=()=>send('next');
+}
+
 async function deal(){
   const ids=Object.keys(seats), [m,p,c]=ROLES[ids.length];
   const roles=['Boss',...Array(m).fill('Mafioso'),'Magistrato',...Array(p).fill('Poliziotto'),...Array(c).fill('Cittadino')];
@@ -7883,7 +8019,8 @@ async function next(){
     else if(C.mafia==='majority'&&mafia>=alive.length-mafia)win='La mafia domina la città.';
     else if(pub.phase==='voto'&&pub.night>=pub.acts)win='Atti terminati: la Mafia è ancora in libertà e vince.';
     if(win)up={phase:'fine',step:'fine',ends:null};
-    await ref.child('pub').update({h:null,...up,...extra,...census(pl),players:pl,msg:(msg+' '+win).trim()});
+    if(!win)Object.assign(up,{paused:pub.min[up.phase]*60000,report:true});
+    await ref.child('pub').update({h:null,win:win||null,...up,...extra,...census(pl),players:pl,msg:(msg+' '+win).trim()});
   }finally{busy=false}
 }
 
@@ -8005,7 +8142,8 @@ function draw(){
   ${free(uid)?'':`<p>Sei ${me.status==='prigione'?'in prigione':'al cimitero'}.</p>`}${witness}
   ${done===pub.step?wait('Scelta inviata.'):ask+(ask&&f!=='udienza'&&!(mine.black&&f==='udienza')?`<button class="primary-action" id="ok" ${ready?'':'disabled'}>Conferma</button>`:'')}
   ${hear}`);
-  if(pub.paused!=null)app.insertAdjacentHTML('beforeend',`<div class="pausa"><h2>${pub.stopped?'Partita sospesa':'Partita in pausa'}</h2><p>${pub.stopped?'Il master ha salvato la partita. Riprenderete con un nuovo codice.':'Attendi che il master la riprenda.'}</p></div>`);
+  if(pub.report||pub.phase==='fine'){app.insertAdjacentHTML('beforeend','<div class="pausa verbale">'+cronaca(isHost)+'</div>');bindCronaca()}
+  else if(pub.paused!=null)app.insertAdjacentHTML('beforeend',`<div class="pausa"><h2>${pub.stopped?'Partita sospesa':'Partita in pausa'}</h2><p>${pub.stopped?'Il master ha salvato la partita. Riprenderete con un nuovo codice.':'Attendi che il master la riprenda.'}</p></div>`);
   const U=ref.child(`actions/${N}/udienza/${uid}`);
   app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{form['m'+b.dataset.m]^=1;draw()});
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.open.split('|');form={};U.update({cur:{kind,id}})});
