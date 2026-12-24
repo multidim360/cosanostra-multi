@@ -7314,6 +7314,8 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 #app .st-cimitero{background:#4b2a6b;color:#fff}
 #app .st-ospedale{background:#fff;color:#b3121b;border:2px solid #b3121b}
 .st .cr{fill:#d0141e;stroke:none}
+#app .home-menu #hj{background:#173a6a;border-color:#173a6a;color:#fff8e8;box-shadow:7px 7px 0 #201f1b}
+#app .home-menu #hj svg{stroke:currentColor}
 .voto{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin:10px 0;font-size:1.25em}
 .voto i{display:block;flex-basis:100%;height:8px;background:#b3121b}
 </style>
@@ -7819,10 +7821,10 @@ function drawHost(){
 }
 /* ---------- CRONACA A TUTTO SCHERMO ---------- */
 const STATO={gioco:'in gioco',prigione:'in prigione',cimitero:'al cimitero',ospedale:'all\'ospedale'};
-const ICO={prigione:'<svg viewBox="0 0 24 24"><path d="M3 3h18M3 21h18M6 3v18M10 3v18M14 3v18M18 3v18"/></svg>',
+const STICO={prigione:'<svg viewBox="0 0 24 24"><path d="M3 3h18M3 21h18M6 3v18M10 3v18M14 3v18M18 3v18"/></svg>',
 cimitero:'<svg viewBox="0 0 24 24"><path d="M4 22V10a8 8 0 0 1 16 0v12M2 22h20"/><text x="12" y="15">RIP</text></svg>',
 ospedale:'<svg viewBox="0 0 24 24"><path class="cr" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>'};
-const badge=s=>ICO[s]?`<span class="st st-${s}">${ICO[s]}${STATO[s]}</span>`:`<span>${STATO[s]}</span>`;
+const badge=s=>STICO[s]?`<span class="st st-${s}">${STICO[s]}${STATO[s]}</span>`:`<span>${STATO[s]}</span>`;
 function cronaca(comandi){
   const fine=pub.phase==='fine', titolo={udienza:'Cronaca della notte',voto:"Chiusura dell'udienza",segreta:'Esito della votazione',fine:'Fine della partita'}[pub.phase];
   const testo=pub.win?pub.msg.replace(pub.win,'').trim():pub.msg;
