@@ -7316,6 +7316,15 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 .st .cr{fill:#d0141e;stroke:none}
 #app .home-menu #hj{background:#173a6a;border-color:#173a6a;color:#fff8e8;box-shadow:7px 7px 0 #201f1b}
 #app .home-menu #hj svg{stroke:currentColor}
+#app .secret-result{display:block;padding:16px}
+#app .secret-result p{margin:8px 0}
+#app .secret-result :is(h2,h3,label,span,small){color:#fff}
+#app .secret-result :is(select,option){color:#201f1b;background:#fffaf0;width:100%}
+#app .secret-result .segmented button:not(.active){background:#fffaf0;color:#201f1b}
+#app .secret-result .segmented button span{color:inherit}
+#app .secret-result .segmented button.active{background:#f2a51a;color:#201f1b}
+#app .secret-result button{width:100%;margin-top:8px}
+.spia ul{padding-left:18px}.spia li{margin:6px 0}
 .voto{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin:10px 0;font-size:1.25em}
 .voto i{display:block;flex-basis:100%;height:8px;background:#b3121b}
 </style>
@@ -7570,13 +7579,20 @@ const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x%10).join(
 const players=()=>list(pub.players).sort((a,b)=>a[1].name.localeCompare(b[1].name));
 const free=id=>pub.players[id]&&pub.players[id].status==='gioco';
 
+/* mostra a schermo gli errori che altrimenti bloccherebbero il gioco senza avviso */
+let erroreVisto=false;
+const segnala=m=>{if(!erroreVisto){erroreVisto=true;alert(/^https?:$/.test(location.protocol)?'Errore: '+m+'\nFai uno screenshot di questo messaggio.':'Il gioco non funziona aprendo il file dal telefono: caricalo su GitHub e aprilo dal tuo sito.')}};
+addEventListener('unhandledrejection',e=>segnala(e.reason?.message||e.reason));
+addEventListener('error',e=>{if(e.message)segnala(e.message+' (riga '+e.lineno+')')});
 const links={};
-/* il master usa un accesso a parte, che resta salvato anche chiudendo il browser; i giocatori restano legati alla scheda */
-const saved=()=>{try{return JSON.parse(sessionStorage.getItem('cn')||localStorage.getItem('cnHost')||'null')}catch(e){return null}};
-const forget=()=>{sessionStorage.removeItem('cn');try{localStorage.removeItem('cnHost')}catch(e){}};
+/* modalità test (?test): ogni scheda è un giocatore diverso */
+const TEST=(()=>{try{if(new URLSearchParams(location.search).has('test'))sessionStorage.setItem('cnTest','1');return !!sessionStorage.getItem('cnTest')}catch(e){return false}})();
+/* il master usa un accesso a parte, che resta salvato anche chiudendo il browser; i anche i giocatori restano salvati sul dispositivo */
+const saved=()=>{try{return JSON.parse(sessionStorage.getItem('cn')||(TEST?null:localStorage.getItem('cnLast')||localStorage.getItem('cnHost'))||'null')}catch(e){return null}};
+const forget=()=>{sessionStorage.removeItem('cn');if(TEST)return;try{localStorage.removeItem('cnHost');localStorage.removeItem('cnLast')}catch(e){}};
 async function connect(master){
-  const fb=master?firebase.initializeApp(firebaseConfig,'master'):firebase.initializeApp(firebaseConfig), auth=fb.auth();
-  await auth.setPersistence(firebase.auth.Auth.Persistence[master?'LOCAL':'SESSION']);
+  const fb=master?firebase.initializeApp(firebaseConfig,'master'):TEST?firebase.initializeApp(firebaseConfig,'test'):firebase.initializeApp(firebaseConfig), auth=fb.auth();
+  await auth.setPersistence(firebase.auth.Auth.Persistence[TEST&&!master?'SESSION':'LOCAL']);
   const user=await new Promise(r=>{const off=auth.onAuthStateChanged(u=>{setTimeout(()=>off(),0);r(u)})});
   const l={uid:(user||(await auth.signInAnonymously()).user).uid,db:fb.database()};
   l.db.ref('.info/serverTimeOffset').on('value',x=>offset=x.val()||0);
@@ -7592,7 +7608,7 @@ function start(){
   const t=(u.get('tv')||'').toUpperCase().replace(/[^A-Z0-9]/g,''), old=sessionStorage.getItem('cnTV');
   if(t.length===9)return tv(t.slice(0,5),t.slice(5));
   if(old&&!q){const v=JSON.parse(old);return tv(v.code,v.key)}
-  q&&k?claim(q,k):q&&!sessionStorage.getItem('cn')?joinPage(q):home();
+  q&&k?claim(q,k):q&&saved()?.code!==q?joinPage(q):home();
 }
 const BACK='<button class="secondary-action" id="back">Indietro</button>';
 function home(){
@@ -7606,8 +7622,13 @@ function home(){
   <button class="secondary-action" id="hb"><b>&#8635;</b><span>Riprendi da un backup (Master)</span></button>
   <input type="file" id="bk" accept=".json,application/json" hidden></section>
   <p class="home-story">${esc(STORY)}</p></main>`;
-  if(saved()){$('hr').insertAdjacentHTML('beforebegin',`<button class="primary-action" id="res">${saved().host?'Rientra come Master ('+esc(saved().code)+')':'Riprendi la partita in corso'}</button>`);
-    $('res').onclick=async()=>{const v=saved();if(await online(v.host))v.host?host(v.code):join(v.code)}}
+  if(saved()){$('hr').insertAdjacentHTML('beforebegin',`<button class="primary-action" id="res">${saved().host?'Rientra come Master ('+esc(saved().code)+')':'Rientra nella partita in corso ('+esc(saved().code)+')'}</button>`);
+    $('res').onclick=async()=>{const v=saved();if(!await online(v.host))return;
+      if(v.host)return host(v.code);
+      try{const P=(await db.ref(`rooms/${v.code}/pub`).get()).val();
+        if(!P||P.phase==='fine'||(P.phase!=='lobby'&&!P.players?.[uid])){forget();alert('Quella partita non è più disponibile. Se è ancora aperta, chiedi al master il codice giocatore.');return home()}
+      }catch(e){}
+      join(v.code)}}
   $('hn').onclick=newPage;app.querySelector('.tvb').onclick=tvPage;$('hb').onclick=()=>$('bk').click();$('bk').onchange=e=>e.target.files[0]&&restore(e.target.files[0]);$('hj').onclick=()=>joinPage('');$('hr').onclick=rules;
 }
 function rules(){
@@ -7750,7 +7771,7 @@ async function restore(f){
   }catch(e){alert('Ripristino non riuscito: '+e.message)}
 }
 function host(c){
-  isHost=true;code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c,host:true}));try{localStorage.setItem('cnHost',JSON.stringify({code:c,host:true}))}catch(e){}
+  isHost=true;code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c,host:true}));try{localStorage.setItem('cnHost',JSON.stringify({code:c,host:true}));localStorage.setItem('cnLast',JSON.stringify({code:c,host:true}))}catch(e){}
   ref.child('seats').on('value',s=>{seats=s.val()||{};drawHost()});
   ref.child('secret').on('value',s=>secret=s.val()||{});
   ref.child('keys').on('value',s=>{keys=s.val()||{};drawHost()});
@@ -7765,6 +7786,59 @@ function host(c){
   ref.child('pub').on('value',s=>{pub=s.val();drawHost();commands()});
   setInterval(()=>{if(pub&&pub.ends){tick();if(pub.paused==null&&Date.now()+offset>=pub.ends)next()}},500);
 }
+const FASI=['segreta','udienza','voto'];
+function logRighe(from){
+  const N=id=>pub.players[id]?.name||'?', out=[];
+  for(let n=1;n<=pub.night;n++)FASI.forEach((f,i)=>{
+    if(n*3+i<from)return;
+    for(const [id,x] of list((acts[n]||{})[f])){
+      const w=t=>SG[t]?' ('+SG[t][1].toLowerCase()+')':'', add=t=>out.push(`Atto ${n} · ${N(id)} - ${t}`);
+      if(f==='voto'){if(x.t)add(x.t==='-'?'non vota nessuno':'vota '+N(x.t));}
+      else if(x.t)add(x.k?`${x.k} su ${N(x.t)}${w(x.s)}`:x.a?`${x.a} su ${N(x.t)}${w(x.s)}`:'sceglie il bersaglio '+N(x.t));
+      else if(x.a)add(x.a+w(x.s));
+      if(x.n)add('nel ricatto vieta di nominare '+N(x.n));
+      if(x.bt)add('attacco bonus su '+N(x.bt)+w(x.bs));
+      if(x.ct)add(`come Poliziotto: ${x.ck} su ${N(x.ct)}${w(x.cs)}`);
+      for(const o of Object.values(x.orders||{}))add(`ordina ${o.k} su ${N(o.t)}`);
+      if(x.tip)add(`soffiata: ${N(x.tip.t)} ${x.tip.k==='pericolo'?'in pericolo':'sospetto'}`);
+      if(x.d)add('legame più caro: '+N(x.d));
+      if(x.e)add('vota '+N(x.e)+' come Magistrato');
+      if(x.np)add('nomina Poliziotto '+N(x.np));
+      if(x.vol)add('si offre di testimoniare');
+      for(const [k,c] of Object.entries(x.rec||{}))add(`fa parlare ${N(c.id)} (${k})`);
+    }
+  });
+  return out;
+}
+function liveSpy(){
+  if(!pub||!pub.players||!pub.night||moving)return;
+  const roles=Object.fromEntries(Object.keys(pub.players).map(i=>[i,secret[i]?.role||'?']));
+  for(const [id,p] of Object.entries(pub.players)){
+    const S=secret[id];if(!S)continue;
+    if(p.status==='gioco'){if(S.spy)ref.child(`secret/${id}/spy`).set(null);continue}
+    const from=S.spy?.from??pub.night*3+Math.max(0,FASI.indexOf(pub.phase)), log=logRighe(from);
+    const sig=(x,l)=>JSON.stringify([Object.entries(x).sort(),l]);
+    if(!S.spy||sig(S.spy.roles,S.spy.log||[])!==sig(roles,log))ref.child(`secret/${id}/spy`).set({from,roles,log}).catch(()=>{});
+  }
+}
+function spyBox(){
+  const y=mine.spy;if(!y||pub.players[uid]?.status==='gioco')return '';
+  const li=([id,x])=>`<li><b>${esc(pub.players[id]?.name)}</b> - ${esc(x)}</li>`;
+  return `<div class="spia"><h2>Tutti i ruoli</h2><ul>${Object.entries(y.roles).map(li).join('')}</ul><h2>Cosa succede ora</h2><ul>${(y.log||[]).slice().reverse().map(t=>`<li>${esc(t)}</li>`).join('')||'<li>Ancora nessuna azione.</li>'}</ul></div>`;
+}
+/* chi rientra può confermare o cambiare il proprio nome */
+let askName=false;
+function nameAsk(){
+  if(!askName||!pub?.players?.[uid])return;askName=false;
+  const o=box(NAMEBOX(pub.players[uid].name));
+  o.querySelector('#sn').onclick=()=>{const n=o.querySelector('#nn').value.trim().toLocaleUpperCase('it');
+    if(!n||Object.entries(pub.players).some(([i,p])=>i!==uid&&p.name===n))return o.querySelector('#ne').textContent='Scegli un nome non vuoto e non già usato.';
+    ref.child('actions/0/nome/'+uid).set({nome:n}).then(()=>o.remove(),()=>o.querySelector('#ne').textContent='Nome non salvato: riprova.')};
+}
+function renames(){
+  if(!pub||!pub.players||moving)return;
+  for(const [id,x] of list((acts[0]||{}).nome)){ref.child('actions/0/nome/'+id).remove();if(x.nome&&pub.players[id])rename(id,String(x.nome).slice(0,20))}
+}
 function liveVotes(){
   if(!pub||pub.phase!=='voto'||pub.report||busy)return;
   const n={};for(const [v,x] of list((acts[pub.night]||{}).voto))if(x.t&&free(v)&&(x.t==='-'||free(x.t)))n[x.t]=(n[x.t]||0)+1;
@@ -7777,7 +7851,7 @@ function votes(){
   return '<h2>Voti in diretta</h2>'+(v.map(([id,n])=>`<div class="voto"><b>${id==='-'?'Nun sacciu nenti':esc(pub.players[id]?.name)}</b><strong>${n} ${n===1?'voto':'voti'}</strong><i style="width:${n/max*100}%"></i></div>`).join('')||'<p>Ancora nessun voto.</p>');
 }
 function drawHost(){
-  liveVotes();
+  liveVotes();liveSpy();renames();
   if(pub?.stopped){show('<h2>Partita salvata</h2><p>Conserva il file scaricato e non farlo vedere ai giocatori: contiene i ruoli.</p><button class="dark-action" id="hm">Torna alla home</button>');$('hm').onclick=()=>location.reload();return}
   if(!pub)return;
   const gioco=pub.hp===uid;
@@ -7961,7 +8035,6 @@ function react(){
     if(JSON.stringify(h)!==JSON.stringify(pub.h))ref.child('pub/h').set(h);
     for(const [k,x] of Object.entries(rec)){const bl=secret[x.id]?.black;
       if(k!=='testimonianza'&&bl?.night===pub.night&&!x.silent&&!(x.names||'').split(',').includes(bl.name))up[x.id+'/disob']=pub.night;}
-    if(m.done)setTimeout(next,0);
   }
   if(pub.phase==='segreta'){
     const t=a[b]?.t;
@@ -7974,9 +8047,10 @@ function react(){
       }
     }
     if(a[mag]?.done) police.forEach(id=>up[id+'/orders']={list:a[mag].orders||[],night:N});
-    if(Object.keys(pub.players).filter(free).every(id=>a[id]?.done)&&pub.ends-Date.now()-offset>5000)
-      ref.child('pub/ends').set(Date.now()+offset+5000);
   }
+  // tutti hanno scelto (in udienza: il Magistrato l'ha chiusa): la fase finisce tra 5 secondi
+  const scelto=pub.phase==='udienza'?!!(mag&&a[mag]?.done):Object.keys(pub.players).filter(free).every(id=>a[id]?.done);
+  if(scelto&&pub.ends-Date.now()-offset>5000) ref.child('pub/ends').set(Date.now()+offset+5000);
   if(Object.keys(up).length)ref.child('secret').update(up);
 }
 async function next(){
@@ -8065,11 +8139,11 @@ async function claim(c,key){
   $('back').onclick=()=>stop();
   try{await r.set({key})}catch(e){return stop('Richiesta rifiutata: controlla il codice e le regole del database.')}
   r.on('value',s=>{const v=s.val();
-    if(v?.ok===true){r.off();history.replaceState(null,'',location.pathname);pub=null;mine=null;join(c)}
+    if(v?.ok===true){r.off();history.replaceState(null,'',location.pathname);pub=null;mine=null;askName=true;join(c)}
     else if(v?.ok===false)stop('Codice non valido, oppure questo dispositivo controlla già un altro giocatore.')});
 }
 function join(c){
-  code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c}));
+  code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c}));try{if(!TEST)localStorage.setItem('cnLast',JSON.stringify({code:c}))}catch(e){}
   ref.child('secret/'+uid).on('value',s=>{mine=s.val();draw()});
   ref.child('pub').on('value',s=>{const v=s.val();if(!pub||v.step!==pub.step)choice=null;const same=pub&&JSON.stringify({...pub,tally:0})===JSON.stringify({...v,tally:0});pub=v;if(!same)draw()});
   const pr=ref.child('presence/'+uid);
@@ -8086,6 +8160,7 @@ const pick=(f,opts)=>/^(t\d*|d|w|n|e|np|bt|ct)$/.test(f)
 const gear=a=>a.map(k=>[k,SG[k][0]+' '+SG[k][1]]);
 function draw(){
   if(!pub)return;
+  if(mine)nameAsk();
   if(pub.phase==='lobby'){
     const n=pub.count||0, testo=!n?'In attesa del conteggio dal master…':n===1?'1 giocatore in sala di attesa':n+' giocatori in sala di attesa';
     if($('conta')){$('conta').textContent=testo;return} /* non ridisegna: il regolamento aperto resta aperto */
@@ -8169,7 +8244,7 @@ function draw(){
   const seen=free(uid)&&mine.seen?.night===N?mine.seen:null;
   const witness=seen?`<div class="secret-result tone-blue"><b>Sei testimone oculare.</b><p>${esc(seen.text)}</p>
     ${mine.tipSent===N?'<p>Soffiata inviata.</p>':`<p>Fai la soffiata ora, oppure tieni l'informazione per le fasi successive.</p>${pick('w',ppl())}${pick('wk',[['pericolo','In pericolo'],['sospetto','Sospetto']])}<button class="primary-action" id="tip" ${form.w&&form.wk?'':'disabled'}>Fai la soffiata alla polizia</button>`}</div>`:'';
-  show(`<p class="action-help">${esc(pub.msg)}</p>
+  show(`${spyBox()}<p class="action-help">${esc(pub.msg)}</p>
   ${f==='segreta'?card():`<details><summary>Il tuo ruolo (tocca, di nascosto)</summary>${card()}</details>`}
   ${mine.tip?`<div class="secret-result tone-blue">Soffiata: ${nm(mine.tip.t)} sembra ${mine.tip.k==='pericolo'?'in pericolo':'sospetto'}.</div>`:''}
   ${free(uid)?'':`<p>Sei ${badge(me.status)}</p>`}${witness}
