@@ -7660,7 +7660,7 @@ function rules(){
 function joinPage(q){
   show(`<h2 class="cfg-title">Unisciti alla partita</h2>
   <input id="c" inputmode="numeric" placeholder="Codice sessione o codice giocatore" value="${esc(q)}" maxlength="12"><input id="n" placeholder="Il tuo nome" maxlength="20">
-  <p class="action-help">Per riprendere un giocatore scrivi il suo codice (es. 12345-6789): il nome non serve.</p>
+  <p class="action-help">Per riprendere un giocatore scrivi il suo codice (es. 123456789): il nome non serve.</p>
   <button class="primary-action" id="go">Entra</button><p id="err"></p>${BACK}`);
   $('back').onclick=home;
   $('go').onclick=async()=>{
@@ -7723,7 +7723,7 @@ function seatBox(id){
 function playerBox(id){
   const p=pub.players[id];if(!p)return;
   if(!keys[id]){keys[id]=rnd(4);ref.child('keys/'+id).set(keys[id])}
-  const o=box(NAMEBOX(p.name)+(id===pub.hp?'':`<h2>Ricollega</h2><p>Inquadra con il telefono che deve controllare <b>${esc(p.name)}</b>, oppure scrivi il codice in «Unisciti ad una partita».</p><div class="qrbox"></div><div class="code" style="font-size:30px">${code}-${keys[id]}</div><p><small>Mostralo solo a questo giocatore: dà accesso al suo ruolo segreto.</small></p>`));
+  const o=box(NAMEBOX(p.name)+(id===pub.hp?'':`<h2>Ricollega</h2><p>Inquadra con il telefono che deve controllare <b>${esc(p.name)}</b>, oppure scrivi il codice in «Unisciti ad una partita».</p><div class="qrbox"></div><div class="code" style="font-size:30px">${code}${keys[id]}</div><p><small>Mostralo solo a questo giocatore: dà accesso al suo ruolo segreto.</small></p>`));
   if(id!==pub.hp)new QRCode(o.querySelector('.qrbox'),{text:location.origin+location.pathname+'?s='+code+'&p='+keys[id],width:220,height:220});
   o.querySelector('#sn').onclick=async()=>{const n=o.querySelector('#nn').value.trim().toLocaleUpperCase('it');
     if(!n||taken(pub.players,id,n))return o.querySelector('#ne').textContent='Nome vuoto o già usato.';
@@ -7988,7 +7988,7 @@ function drawHost(){
   if(pub.phase==='lobby'){
     const n=list(seats).length, url=location.origin+location.pathname+'?s='+code;
     show(`<div class="lobby"><section><p>Inquadra per entrare</p><div id="qr"></div>
-    <p>oppure scrivi il codice sessione</p><div class="code">${code}</div><p>Codice Schermo TV: <b>${tvkey?code+'-'+tvkey:'…'}</b></p><p>Giocatori: ${n}</p>
+    <p>oppure scrivi il codice sessione</p><div class="code">${code}</div><p>Codice Schermo TV: <b>${tvkey?code+tvkey:'…'}</b></p><p>Giocatori: ${n}</p>
     <button class="primary-action" id="deal" ${n<6||n>15?'disabled':''}>${n<6?'Servono almeno 6 giocatori':n>15?'Massimo 15 giocatori':'Mescola i ruoli e inizia'}</button>
     <div class="chips">${list(seats).map(([id,p])=>`<button type="button" data-seat="${id}" title="Modifica nome o rimuovi">${esc(p.name)} &#9998;</button>`).join('')}</div></section>
     <section><h2>Sommario fasi di gioco</h2>${[['segreta','Segreta',"La Mafia lavora all'ombra, le Autorità si organizzano per scortare il possibile bersaglio della mafia e la cittadinanza può segnalare sospetti e indiscrezioni."],
@@ -8044,7 +8044,7 @@ function settings(){
   const gente=lobby?list(seats).map(([id,p])=>[id,p.name]):players().map(([id,p])=>[id,p.name+(presence[id]?'':' (disconnesso)')]);
   const o=box(`<h2>Impostazioni partita</h2>
   ${live?`<button class="primary-action" id="s-pause">${pub.report?'Passa alla prossima fase':pub.paused!=null?'Riprendi il tempo':'Metti in pausa'}</button>${pub.paused==null?'<button class="secondary-action" id="s-skip">Chiudi la fase ora</button>':''}`:''}
-  <h3>Schermo TV</h3><p>Sulla TV apri il sito, scegli «Schermo TV» e scrivi:</p><div class="code" style="font-size:30px">${code}-${tvkey}</div>
+  <h3>Schermo TV</h3><p>Sulla TV apri il sito, scegli «Schermo TV» e scrivi:</p><div class="code" style="font-size:30px">${code}${tvkey}</div>
   <h3>Giocatori</h3>${gente.map(([id,n])=>`<button class="secondary-action" data-g="${id}">${esc(n)} &#9998;</button>`).join('')}
   <h3>Regole e tempi</h3>${ruleSelects({cj:pub.cfg.justice,cm:pub.cfg.mafia,cp:pub.cfg.newPolice?'1':'',cb:pub.cfg.newBoss?'1':''})}
   ${[['s-t1','Minuti fase segreta','segreta'],['s-t2','Minuti udienza','udienza'],['s-t3','Minuti votazione','voto']].map(([i,l,f])=>`<label>${l}<input id="${i}" type="number" min="1" value="${pub.min[f]/1}"></label>`).join('')}
@@ -8083,7 +8083,7 @@ async function commands(){
 }
 const send=what=>tvLink.cmd.set({key:tvLink.key,do:what,step:pub.step}).catch(()=>alert('Comando non inviato: controlla la connessione.'));
 function tvPage(){
-  show(`<h2 class="cfg-title">Schermo TV</h2><input id="tc" inputmode="numeric" placeholder="Codice Schermo TV (es. 12345-6789)" maxlength="12">
+  show(`<h2 class="cfg-title">Schermo TV</h2><input id="tc" inputmode="numeric" placeholder="Codice Schermo TV (es. 123456789)" maxlength="12">
   <p class="action-help">Il codice si trova nella sala di attesa e nelle impostazioni del master.</p><button class="primary-action" id="go">Collega</button>${BACK}`);
   $('back').onclick=home;
   $('go').onclick=()=>{const c=$('tc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');c.length===9?tv(c.slice(0,5),c.slice(5)):alert('Il codice è di 9 caratteri.')};
