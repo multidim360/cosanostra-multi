@@ -8454,4 +8454,84 @@ const ACTS=[['attacco','Attacco'],['ricatto','Ricatto'],['astenuto','Astieniti']
 const more=()=>form.a==='attacco'?pick('s',gear(cnArmi(pub.night))):form.a==='ricatto'?'<h2>Nome da imporre alla persona ricattata</h2>'+pick('n',players().filter(([id])=>free(id)).map(([id,p])=>[id,esc(p.name)])):'';
 const okA=()=>form.a==='astenuto'||(form.a==='attacco'&&form.s)||(form.a==='ricatto'&&form.n);
 start();
-</script></body></html>
+</script><style>
+#velo-btn{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483646;padding:12px 16px;border:0;border-radius:30px;background:#111;color:#fff;font:700 15px sans-serif;box-shadow:0 2px 10px #0006}
+#velo{position:fixed;inset:0;z-index:2147483647;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;font:700 18px sans-serif}
+#velo button{padding:16px 28px;border:0;border-radius:30px;background:#fff;color:#111;font:inherit}
+#velo-btn[hidden],#velo[hidden]{display:none}
+body.col-velo{padding-bottom:80px}
+</style>
+<button type="button" id="velo-btn" hidden>🙈 Nascondi ruolo</button>
+<div id="velo" hidden><span>Schermo coperto</span><button type="button">👁 Mostra ruolo</button></div>
+<script>
+(()=>{
+  const b=document.getElementById('velo-btn'), v=document.getElementById('velo');
+  const set=on=>{v.hidden=!on;try{sessionStorage.setItem('cnVelo',on?'1':'')}catch(e){}};
+  b.onclick=()=>set(true);
+  v.querySelector('button').onclick=()=>set(false);
+  try{v.hidden=sessionStorage.getItem('cnVelo')!=='1'}catch(e){}
+  /* il tasto compare solo a chi ha un ruolo (non sulla TV) */
+  setInterval(()=>{const gioca=typeof mine!=='undefined'&&!!mine&&!isTV;b.hidden=!gioca;document.body.classList.toggle('col-velo',gioca)},500);
+})();
+</script>
+<style>
+html.tv,html.tv body{height:100%;margin:0;overflow:hidden}
+html.tv body{position:relative;padding:0!important;min-height:0}
+html.tv #app.app-shell{position:fixed;left:50%;top:50%;transform-origin:50% 50%;min-height:0;max-width:none;margin:0;padding:0;overflow:hidden}
+html.tv #app>main{min-height:0!important;width:100%;max-width:none!important;margin:0;padding:16px 24px;box-sizing:border-box}
+html.tv #app .app-header img{max-width:220px!important}
+html.tv #app>.app-header{flex:none}
+html.tv #app .timer{font-size:120px}
+html.tv #app .two{grid-template-columns:1fr 1.5fr;gap:32px;align-items:start}
+html.tv #app .two>section:first-child{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}
+html.tv #app .two>section:first-child>:not(.voto){grid-column:1/-1}
+html.tv #app .two>section:last-child{display:grid;grid-template-columns:repeat(var(--col,1),minmax(0,1fr));column-gap:24px;align-content:start}
+html.tv #app .two>section:last-child>h2{grid-column:1/-1}
+html.tv #app .lobby{grid-template-columns:320px minmax(0,1fr)}
+html.tv #app .chips,html.tv #app .cronaca ul{display:grid;grid-template-columns:repeat(var(--col,1),minmax(0,1fr))}
+html.tv #app .cronaca{width:100%}
+html.tv #app .cronaca li{justify-content:space-between}
+html.tv #app .two .row{flex-wrap:wrap;align-content:center;gap:4px 8px;min-width:0}
+html.tv #app .two .row>span:first-child{flex:1 0 auto!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tvzoom{position:fixed;right:4px;bottom:2px;z-index:99999;display:flex;gap:6px;opacity:.55}
+#tvzoom:hover,#tvzoom:focus-within{opacity:1}
+#tvzoom button{width:auto;min-height:0;margin:0;padding:3px 12px;border:1px solid #fff;border-radius:4px;background:#111;color:#fff;font:700 16px sans-serif;cursor:pointer}
+#tvzoom[hidden]{display:none}
+</style>
+<div id="tvzoom" hidden><button type="button" data-z="-1" aria-label="Rimpicciolisci il testo">A−</button><button type="button" data-z="1" aria-label="Ingrandisci il testo">A+</button></div>
+<script>
+(()=>{
+  const bar=document.getElementById('tvzoom');
+  let size=1, real=1;
+  try{size=+localStorage.getItem('cnTVsize')||1}catch(e){}
+  function fit(){
+    if(!isTV)return;
+    /* riquadro 16:9 con margine tutto intorno */
+    const W=Math.min(innerWidth*.92,innerHeight*.92*16/9), H=W*9/16, base=W/1280;
+    const prova=z=>{app.style.width=W/z+'px';app.style.height=H/z+'px';app.style.transform='translate(-50%,-50%) scale('+z+')';return app.scrollHeight<=app.clientHeight+1&&app.scrollWidth<=app.clientWidth+1};
+    const voluto=base*size;
+    let z=voluto;
+    if(!prova(z)){let lo=base*.2,hi=voluto;for(let i=0;i<12;i++){const m=(lo+hi)/2;prova(m)?lo=m:hi=m}z=lo;prova(z)}
+    app.scrollTop=app.scrollLeft=0;
+    real=z/base;
+  }
+  function render(){
+    if(!isTV)return;
+    document.documentElement.classList.add('tv');bar.hidden=false;
+    const n=app.querySelectorAll('.row,.chips button,.cronaca li').length;
+    app.style.setProperty('--col',n>12?3:n>6?2:1);
+    fit();setTimeout(fit,300);setTimeout(fit,1500);
+  }
+  function cambia(d){
+    /* se il testo è già al massimo per lo schermo, A- parte da quello che si vede */
+    size=Math.min(2,Math.max(.5,(d<0?Math.min(size,real):size)+d*.1));
+    try{localStorage.setItem('cnTVsize',size)}catch(e){}
+    fit();
+  }
+  bar.onclick=e=>{const b=e.target.closest('[data-z]');if(b)cambia(+b.dataset.z)};
+  addEventListener('keydown',e=>{if(isTV&&(e.key==='+'||e.key==='-'))cambia(e.key==='+'?1:-1)});
+  addEventListener('resize',fit);
+  new MutationObserver(render).observe(app,{childList:true});
+})();
+</script>
+</body></html>
