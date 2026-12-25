@@ -7659,7 +7659,7 @@ function rules(){
 }
 function joinPage(q){
   show(`<h2 class="cfg-title">Unisciti alla partita</h2>
-  <label>Codice sessione<input id="c" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="5 cifre" value="${esc(q)}" autocomplete="off"></label><label>Codice utente<input id="u" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 cifre" autocomplete="off"></label><input id="n" placeholder="Il tuo nome" maxlength="20">
+  <div class="codici"><label>Codice sessione<input id="c" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="5 cifre" value="${esc(q)}" autocomplete="off"></label><span aria-hidden="true">-</span><label>Codice utente<input id="u" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 cifre" autocomplete="off"></label></div><input id="n" placeholder="Il tuo nome" maxlength="20">
   <p class="action-help">Nuovo giocatore: codice sessione e nome. Per riprendere un giocatore: codice sessione e codice utente, il nome non serve.</p>
   <button class="primary-action" id="go">Entra</button><p id="err"></p>${BACK}`);
   $('back').onclick=home;
@@ -7679,6 +7679,7 @@ const readRules=()=>({justice:$('cj').value,mafia:$('cm').value,newPolice:!!$('c
 function newPage(){
   show(`<h2>Nuova partita (dispositivo master)</h2>
   <label>Il tuo nome, se giochi anche tu<input id="mn" maxlength="20" placeholder="Lascia vuoto se fai solo il master"></label>
+  <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="mm" style="width:22px;height:22px;min-height:0;margin:0;flex:none">Il giocatore master inizia come Magistrato (solo se giochi anche tu)</label>
   <label>Minuti fase segreta<input id="t1" type="number" value="3" min="1"></label>
   <label>Minuti udienza pubblica<input id="t2" type="number" value="5" min="1"></label>
   <label>Minuti votazione<input id="t3" type="number" value="2" min="1"></label>
@@ -7692,7 +7693,7 @@ function newPage(){
     let c=rnd(5);const mn=$('mn').value.trim().toLocaleUpperCase('it');
     const min={segreta:+$('t1').value||3,udienza:+$('t2').value||5,voto:+$('t3').value||2};
     for(let i=0;;i++){try{await db.ref(`rooms/${c}/host`).set(uid);break}catch(e){if(i>8)return alert('Impossibile creare la partita: riprova.');c=rnd(5)}}
-    await db.ref(`rooms/${c}/pub`).set({phase:'lobby',step:'lobby',night:0,min,cfg:readRules(),...(mn?{hp:uid}:{}),acts:Math.min(8,Math.max(4,+$('na').value||6))});
+    await db.ref(`rooms/${c}/pub`).set({phase:'lobby',step:'lobby',night:0,min,cfg:readRules(),...(mn?{hp:uid}:{}),...(mn&&$('mm').checked?{mm:true}:{}),acts:Math.min(8,Math.max(4,+$('na').value||6))});
     if(mn)await db.ref(`rooms/${c}/seats/${uid}`).set({name:mn});
     host(c);
   };
@@ -8008,7 +8009,7 @@ function drawHost(){
   ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}
   <div class="ctrl">${pub.ends?`<button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Chiudi la fase ora</button>
   <button class="secondary-action" id="save">Salva backup</button><button class="dark-action" id="stop">Interrompi partita</button><button class="secondary-action" id="opt">Impostazioni</button>`:'<button class="dark-action" id="end">Nuova partita</button>'}</div></section>
-  <section><h2>Giocatori</h2>${players().map(([id,p])=>`<div class="row"><span class="${p.status}"><i class="dot ${presence[id]?'':'off'}" title="${presence[id]?'collegato':'disconnesso'}"></i>${esc(p.name)}${presence[id]?'':' <small>(disconnesso)</small>'}</span>${badge(p.status)}<button class="mng" data-pl="${id}">Gestisci</button></div>`).join('')}</section></div>`);
+  <section><h2>Giocatori</h2>${players().map(([id,p])=>`<div class="row"><span class="${p.status}"><i class="dot ${presence[id]?'':'off'}" title="${presence[id]?'collegato':'disconnesso'}"></i>${esc(p.name)}${presence[id]?'':' <small>(disconnesso)</small>'}${fatto(id)}</span>${badge(p.status)}<button class="mng" data-pl="${id}">Gestisci</button></div>`).join('')}</section></div>`);
   if($('skip'))$('skip').onclick=next;
   if($('pause'))$('pause').onclick=()=>pause(pub.paused==null);
   if($('save'))$('save').onclick=backup;
@@ -8022,6 +8023,7 @@ const STATO={gioco:'in gioco',prigione:'in prigione',cimitero:'al cimitero',ospe
 const STICO={prigione:'<svg viewBox="0 0 24 24"><path d="M3 3h18M3 21h18M6 3v18M10 3v18M14 3v18M18 3v18"/></svg>',
 cimitero:'<svg viewBox="0 0 24 24"><path d="M4 22V10a8 8 0 0 1 16 0v12M2 22h20"/><text x="12" y="15">RIP</text></svg>',
 ospedale:'<svg viewBox="0 0 24 24"><path class="cr" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>'};
+const fatto=id=>{const [passo,ids='']=(pub.done||'').split(':');return passo===pub.step&&free(id)&&ids.split(',').includes(id)?'<b class="fatto" title="ha scelto" aria-label="ha scelto">✓</b>':''};
 const badge=s=>STICO[s]?`<span class="st st-${s}">${STICO[s]}${STATO[s]}</span>`:`<span>${STATO[s]}</span>`;
 function cronaca(comandi){
   const fine=pub.phase==='fine', titolo={udienza:'Cronaca della notte',voto:"Chiusura dell'udienza",segreta:'Esito della votazione',fine:'Fine della partita'}[pub.phase];
@@ -8083,7 +8085,7 @@ async function commands(){
 }
 const send=what=>tvLink.cmd.set({key:tvLink.key,do:what,step:pub.step}).catch(()=>alert('Comando non inviato: controlla la connessione.'));
 function tvPage(){
-  show(`<h2 class="cfg-title">Schermo TV</h2><label>Codice sessione<input id="tc" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="5 cifre" autocomplete="off"></label><label>Codice utente<input id="tu" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 cifre" autocomplete="off"></label>
+  show(`<h2 class="cfg-title">Schermo TV</h2><div class="codici"><label>Codice sessione<input id="tc" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="5 cifre" autocomplete="off"></label><span aria-hidden="true">-</span><label>Codice utente<input id="tu" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 cifre" autocomplete="off"></label></div>
   <p class="action-help">I due codici si trovano nella sala di attesa e nelle impostazioni del master.</p><button class="primary-action" id="go">Collega</button>${BACK}`);
   $('back').onclick=home;
   $('tc').oninput=()=>{if($('tc').value.length===5)$('tu').focus()};
@@ -8115,7 +8117,7 @@ function drawTV(){
   if(pub.report||pub.phase==='fine'){show(cronaca(true));bindCronaca();return}
   show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>Atto ${pub.night} di ${pub.acts}</p><div class="timer" id="clock">${clock()}</div><p>${esc(pub.msg)}</p>${votes()}
   ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}<div class="ctrl"><button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Passa alla prossima fase</button></div></section>
-  <section><h2>Giocatori</h2>${players().map(([,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}</span>${badge(p.status)}</div>`).join('')}</section></div>`);
+  <section><h2>Giocatori</h2>${players().map(([id,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}${fatto(id)}</span>${badge(p.status)}</div>`).join('')}</section></div>`);
   $('pause').onclick=()=>send(pub.paused!=null?'resume':'pause');
   $('skip').onclick=()=>send('next');
 }
@@ -8124,6 +8126,7 @@ async function deal(){
   const ids=Object.keys(seats), [m,p,c]=ROLES[ids.length];
   const roles=['Boss',...Array(m).fill('Mafioso'),'Magistrato',...Array(p).fill('Poliziotto'),...Array(c).fill('Cittadino')];
   for(let i=roles.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[roles[i],roles[j]]=[roles[j],roles[i]]}
+  if(pub.mm&&ids.includes(pub.hp)){const h=ids.indexOf(pub.hp), g=roles.indexOf('Magistrato');[roles[h],roles[g]]=[roles[g],roles[h]]}
   const sec={}, pl={};
   ids.forEach((id,i)=>{sec[id]={role:roles[i]};pl[id]={name:seats[id].name.toLocaleUpperCase('it'),status:'gioco'}});
   const mob=ids.filter((id,i)=>i<roles.length&&(roles[i]==='Boss'||roles[i]==='Mafioso'));
@@ -8145,6 +8148,9 @@ const boss=()=>by('Boss')[0]||by('Mafioso')[0];
 function react(){
   if(!pub||!pub.ends||pub.paused!=null||moving||!Object.keys(secret).length)return;
   const a=(acts[pub.night]||{})[pub.phase]||{}, N=pub.night, up={}, nm=id=>pub.players[id].name;
+  /* elenco pubblico di chi ha gia' scelto in questa fase (mai cosa ha scelto) */
+  const fatti=pub.step+':'+Object.keys(pub.players).filter(id=>free(id)&&(a[id]?.done||a[id]?.vol)).join();
+  if(fatti!==pub.done)ref.child('pub/done').set(fatti);
   const police=by('Poliziotto'), mag=pub.mag&&free(pub.mag)?pub.mag:null, b=boss();
   const colleghi=police.map(nm).join(', ');
   for(const id of police) if(secret[id].cops!==colleghi) up[id+'/cops']=colleghi;
@@ -8535,4 +8541,11 @@ html.tv #app .two .row>span:first-child{flex:1 0 auto!important;max-width:100%;w
   new MutationObserver(render).observe(app,{childList:true});
 })();
 </script>
+<style>#app .row .fatto{display:inline-block;margin-left:8px;padding:0 7px;border-radius:4px;background:#1f8a3b;color:#fff!important;font-weight:700}</style>
+<style>
+.codici{display:grid;grid-template-columns:minmax(0,5fr) auto minmax(0,4fr);gap:10px;align-items:end;margin-bottom:10px}
+.codici label{margin:0;min-width:0}
+.codici input{width:100%;min-width:0;box-sizing:border-box;margin:6px 0 0;text-align:center}
+.codici>span{font:700 2rem/1 sans-serif;padding-bottom:12px}
+</style>
 </body></html>
