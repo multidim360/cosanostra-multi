@@ -8444,8 +8444,8 @@ function draw(){
     }else if(free(uid)&&!rec.testimonianza&&!rec.interrogatorio&&!c)hear+='<button class="secondary-action" id="vol">Mi offro di testimoniare</button>';
   }
   const seen=free(uid)&&mine.seen?.night===N?mine.seen:null;
-  const witness=seen?`<div class="secret-result tone-blue"><b>Sei testimone oculare.</b><p>${esc(seen.text)}</p>
-    ${mine.tipSent===N?'<p>Soffiata inviata.</p>':`<p>Fai la soffiata ora, oppure tieni l'informazione per le fasi successive.</p>${pick('w',ppl())}${pick('wk',[['pericolo','In pericolo'],['sospetto','Sospetto']])}<button class="primary-action" id="tip" ${form.w&&form.wk?'':'disabled'}>Fai la soffiata alla polizia</button>`}</div>`:'';
+  const witness=seen?`<div class="secret-result tone-blue soffiata"><b>Sei testimone oculare.</b><p>${esc(seen.text)}</p>
+    ${mine.tipSent===N?'<p>Soffiata inviata.</p>':`<p>Fai la soffiata ora, oppure tieni l'informazione per le fasi successive.</p>${pick('w',ppl(true))}${pick('wk',[['pericolo','In pericolo'],['sospetto','Sospetto']])}<button class="primary-action" id="tip" ${form.w&&form.wk?'':'disabled'}>Fai la soffiata alla polizia</button>`}</div>`:'';
   show(`${fascicoli()}<p class="action-help">${esc(pub.msg)}</p>
   ${card()}
   ${mine.tip?`<div class="secret-result tone-blue">Soffiata: ${nm(mine.tip.t)} sembra ${mine.tip.k==='pericolo'?'in pericolo':'sospetto'}.</div>`:''}
@@ -8596,36 +8596,70 @@ html.tv #app .two .row>span:first-child{flex:1 0 auto!important;max-width:100%;w
 </style>
 <style>
 #prova-btn{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99998;width:auto;margin:0;padding:12px 16px;border:0;border-radius:30px;background:#163f6b;color:#fff;font:700 15px sans-serif}
-#prova{position:fixed;inset:0;z-index:99999;overflow:auto;background:#222;color:#fff;font:15px sans-serif;padding:10px}
 #prova-btn[hidden],#prova[hidden]{display:none}
-#prova header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-#prova header input{width:80px;margin:0;min-height:0;padding:8px}
-#prova header button{width:auto;margin:0;min-height:0;padding:9px 14px}
-#prova-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-#prova-griglia iframe{display:block;width:100%;height:600px;border:2px solid #888;border-radius:8px;background:#fff}
+#prova{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;background:#222;color:#fff;font:15px sans-serif;padding:8px;box-sizing:border-box}
+#prova.master{bottom:auto}
+#prova header{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+#prova header input{width:64px;margin:0;min-height:0;padding:7px}
+#prova header button{width:auto;margin:0;min-height:0;padding:8px 14px}
+#prova header #prova-x{margin-left:auto}
+#prova-nav{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#prova-nav b{flex:1;text-align:center;font-size:18px}
+#prova-nav button{width:64px;margin:0;min-height:40px;font-size:20px}
+#prova-schede{display:flex;gap:4px;overflow-x:auto;flex:none}
+#prova-schede button{width:auto;flex:none;margin:0;min-height:0;padding:8px 14px;border:0;border-radius:6px 6px 0 0;background:#555;color:#fff;font:700 14px sans-serif}
+#prova-schede button[aria-selected="true"]{background:#f7f0df;color:#201f1b}
+#prova-griglia{position:relative;flex:1;min-height:0}
+#prova.master #prova-griglia{display:none}
+/* le schermate non visibili restano collegate e con le loro dimensioni */
+#prova-griglia iframe{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;border:2px solid #888;border-radius:8px;background:#fff;visibility:hidden}
+#prova-griglia iframe.attiva{visibility:visible}
 </style>
 <button type="button" id="prova-btn" hidden>🧪 Giocatori di prova</button>
 <div id="prova" hidden>
-  <header><label for="prova-n">Numero giocatori</label><input id="prova-n" type="number" inputmode="numeric" min="1" max="15" value="6">
-  <button type="button" id="prova-go">Genera</button><button type="button" id="prova-x">Torna al master</button></header>
+  <header><label for="prova-n">Giocatori</label><input id="prova-n" type="number" inputmode="numeric" min="1" max="15" value="6">
+  <button type="button" id="prova-go">Genera</button><button type="button" id="prova-x" aria-label="Chiudi la barra di prova">✕</button></header>
+  <div id="prova-nav"><button type="button" id="prova-prec" aria-label="Schermata precedente">◀</button><b id="prova-nome">MASTER</b><button type="button" id="prova-succ" aria-label="Schermata successiva">▶</button></div>
+  <div id="prova-schede" role="tablist"></div>
   <div id="prova-griglia"></div>
 </div>
 <script>
 (()=>{
-  const $$=id=>document.getElementById(id), griglia=$$('prova-griglia');
-  let stanza='';
-  setInterval(()=>{$$('prova-btn').hidden=!(TEST&&isHost&&!window.CN_BOT);
-    if(stanza&&stanza!==code){griglia.textContent='';stanza=''}},700);
-  $$('prova-btn').onclick=()=>$$('prova').hidden=false;
-  $$('prova-x').onclick=()=>$$('prova').hidden=true;
+  const $$=id=>document.getElementById(id), pannello=$$('prova'), griglia=$$('prova-griglia'), schede=$$('prova-schede');
+  let stanza='', attivo=0, giocatori=[], tvf=null;
+  const voci=()=>[{nome:'MASTER'},...giocatori,{nome:'TV',f:tvf}];
+  const riquadro=(nome,query,attesa)=>{const f=document.createElement('iframe');f.title=nome;griglia.append(f);
+    setTimeout(()=>f.src=location.pathname+'?test&'+query,attesa);return f};
+  function mostra(i){
+    const n=voci().length;attivo=(i+n)%n;
+    const v=voci()[attivo];
+    /* la TV si collega la prima volta che la si apre */
+    if(v.nome==='TV'&&!tvf){
+      if(typeof tvkey==='undefined'||!tvkey){alert('Crea prima la partita: il codice TV non è ancora pronto.');return mostra(0)}
+      v.f=tvf=riquadro('TV','g=99&tv='+code+tvkey,0);
+    }
+    griglia.querySelectorAll('iframe').forEach(f=>f.classList.toggle('attiva',f===v.f));
+    pannello.classList.toggle('master',v.nome==='MASTER');
+    schede.textContent='';
+    voci().forEach((x,k)=>{const t=document.createElement('button');t.type='button';t.role='tab';t.textContent=x.nome;t.setAttribute('aria-selected',k===attivo);t.onclick=()=>mostra(k);schede.append(t)});
+    schede.children[attivo].scrollIntoView({block:'nearest',inline:'nearest'});
+    $$('prova-nome').textContent=v.nome;
+    spazio();
+  }
+  /* sul master la barra occupa solo l'alto: la pagina scende di conseguenza */
+  const spazio=()=>{const su=!pannello.hidden&&pannello.classList.contains('master');document.body.style.paddingTop=su?pannello.offsetHeight+'px':''};
+  setInterval(()=>{const si=TEST&&isHost&&!window.CN_BOT;$$('prova-btn').hidden=!si||!pannello.hidden;
+    if(stanza&&stanza!==code){griglia.textContent='';giocatori=[];tvf=null;stanza='';mostra(0)}},700);
+  $$('prova-btn').onclick=()=>{pannello.hidden=false;$$('prova-btn').hidden=true;stanza=code;mostra(attivo)};
+  $$('prova-x').onclick=()=>{pannello.hidden=true;spazio()};
+  $$('prova-prec').onclick=()=>mostra(attivo-1);
+  $$('prova-succ').onclick=()=>mostra(attivo+1);
+  addEventListener('resize',spazio);
   $$('prova-go').onclick=()=>{
     const max=pub&&pub.hp?14:15, n=Math.min(max,Math.max(1,+$$('prova-n').value||1));
     $$('prova-n').value=n;stanza=code;
-    for(let g=griglia.children.length+1;g<=n;g++){
-      const d=document.createElement('div'), f=document.createElement('iframe');
-      d.innerHTML='<b>PROVA '+g+'</b>';f.title='PROVA '+g;d.append(f);griglia.append(d);
-      setTimeout(()=>f.src=location.pathname+'?test&g='+g+'&s='+code,(g-1)*500);
-    }
+    for(let g=giocatori.length+1;g<=n;g++)giocatori.push({nome:'PROVA '+g,f:riquadro('PROVA '+g,'g='+g+'&s='+code,(g-1)*500)});
+    mostra(1);
   };
 })();
 </script>
@@ -8633,5 +8667,14 @@ html.tv #app .two .row>span:first-child{flex:1 0 auto!important;max-width:100%;w
 #app .ruolo-tasto{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 8px;padding:12px 16px;border:2px solid #201f1b;border-radius:4px;background:#f7f0df;color:#201f1b;font:700 1rem sans-serif;cursor:pointer}
 #app .ruolo-tasto *{color:#201f1b!important}
 .ruolo-corpo[hidden]{display:none}
+</style>
+<style>
+#app .secret-result.soffiata{background:#0b0a09;border-color:#0b0a09;color:#f7f0df}
+#app .soffiata :is(b,p,span,h2,label){color:#f7f0df}
+#app .soffiata select{background:#f7f0df;color:#201f1b}
+#app .soffiata .segmented button{background:#f7f0df;color:#201f1b;border-color:#f7f0df}
+#app .soffiata .segmented button.active{background:#9f2620;color:#fff;border-color:#f7f0df}
+#app .soffiata .segmented button *{color:inherit}
+#app .soffiata .primary-action *{color:inherit}
 </style>
 </body></html>
