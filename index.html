@@ -7329,7 +7329,7 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 #app .cronaca li:is(.prigione,.cimitero,.ospedale) .chi b,#app .row>span:is(.prigione,.cimitero,.ospedale){text-decoration:line-through}
 #app .row>span:is(.prigione,.cimitero,.ospedale){opacity:.55}
 .ruolo{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;font-style:normal;font-weight:700;color:#fff}
-.r-mafia{background:#a3241d}.r-legge{background:#1f4f8c}.r-citta{background:#2f6b45}
+.r-mafia{background:#a3241d}.r-legge{background:#1f4f8c}.r-citta{background:#fff7df;color:#201f1b!important;border:1px solid #b79657}
 .fuori{text-align:center}.fuori .st{font-size:1.3em}
 .spia ul{padding-left:18px}.spia li{margin:6px 0}
 .voto{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin:10px 0;font-size:1.25em}
@@ -7560,7 +7560,7 @@ function header(){
   <div class="pphase">${pub.phase==='fine'?'':`Atto ${pub.night} - `}<strong>${{segreta:'Fase segreta',udienza:'Udienza',voto:'Votazione',fine:'Fine partita'}[pub.phase]}</strong></div>
   <div class="pclock" id="clock" role="timer">${pub.ends?lcd(clock()):''}</div>${G}${FS}</header>`;
 }
-const show=h=>{app.classList.remove('home-on');app.classList.toggle('wide',isHost||isTV);paint();app.innerHTML=header()+'<main class="page-enter">'+h+'</main>';testBar()};
+const show=h=>{app.classList.remove('home-on');app.classList.toggle('wide',isHost||isTV);paint();app.innerHTML=header()+'<main class="page-enter">'+h+'</main>'};
 const paint=()=>{for(const f of ['segreta','udienza','voto'])app.classList.toggle('h-'+f,board()&&pub?.phase===f&&!pub.report)};
 const GEAR='<button type="button" class="fs gear" aria-label="Impostazioni partita"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-2.900 1.200V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-2.900-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.700 1.700 0 0 0-1.2-2.900H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.700 1.700 0 0 0 2.900-1.200V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.800l-.1.100a1.700 1.700 0 0 0 1.2 2.900h.1a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.5 1z"/></svg></button>';
 /* il tabellone e' la schermata comune: master che non gioca, oppure TV */
@@ -7577,7 +7577,7 @@ const list=o=>Object.entries(o||{});
 let db, uid, code, ref, offset=0, pub, seats={}, secret={}, acts={}, mine, choice, busy=false, isHost=false, isTV=false;
 
 const clock=()=>{const s=Math.max(0,Math.ceil(msLeft()/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const msLeft=()=>pub.paused??pub.fermo??(pub.ends-Date.now()-offset);
+const msLeft=()=>pub.paused??(pub.ends-Date.now()-offset);
 const SEG=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
 const BARS={a:'M3 0h12l-3 4H6z',b:'M18 2v13l-2 1-2-3V6z',c:'M18 30V17l-2-1-2 3v7z',d:'M3 32h12l-3-4H6z',e:'M0 30V17l2-1 2 3v7z',f:'M0 2v13l2 1 2-3V6z',g:'M3 16l3-2h6l3 2-3 2H6z'};
 const lcd=t=>[...t].map(ch=>ch===':'?'<svg viewBox="0 0 6 32"><path d="M1 8h4v4H1zM1 21h4v4H1z"/></svg>':`<svg viewBox="0 0 18 32">${[...SEG[+ch]].map(k=>`<path d="${BARS[k]}"/>`).join('')}</svg>`).join('');
@@ -7691,17 +7691,6 @@ function newPage(){
 
 /* ---------- MASTER ---------- */
 let keys={}, presence={}, asks={}, moving=false;
-/* comandi di prova: solo master aperto con ?test */
-function testBar(){
-  let b=document.getElementById('testbar');
-  if(!TEST||!isHost||!pub?.ends||pub.stopped){b?.remove();document.body.style.paddingBottom='';return}
-  if(!b){b=document.createElement('div');b.id='testbar';b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#111';document.body.appendChild(b);document.body.style.paddingBottom='72px'}
-  const st='flex:1;min-height:44px;border:0;border-radius:6px;font-weight:700;background:';
-  b.innerHTML=`<button type="button" style="${st}#f2c14e;color:#111">${pub.fermo!=null?'▶ Riavvia timer':'⏸ Ferma timer'}</button><button type="button" style="${st}#fff;color:#111">⏭ Vai avanti</button>`;
-  const [t,a]=b.children;
-  t.onclick=()=>ref.child('pub').update(pub.fermo!=null?{fermo:null,ends:Date.now()+offset+pub.fermo}:{fermo:Math.max(1000,msLeft())}).then(()=>{testBar();react()});
-  a.onclick=()=>pub.paused!=null?pause(false):next();
-}
 function pause(on){
   if(!pub.ends||on===(pub.paused!=null))return Promise.resolve();
   return ref.child('pub').update(on?{paused:Math.max(1000,msLeft())}:{paused:null,report:null,ends:Date.now()+offset+pub.paused}).then(()=>{if(!on)react()});
@@ -7802,7 +7791,7 @@ function host(c){
   db.ref('.info/connected').on('value',s=>{linked=!!s.val();if(linked)pr.onDisconnect().remove().then(()=>pr.set(true)).catch(()=>{})});
   awake();
   ref.child('pub').on('value',s=>{pub=s.val();drawHost();commands()});
-  setInterval(()=>{if(pub&&pub.ends){tick();if(pub.paused==null&&pub.fermo==null&&Date.now()+offset>=pub.ends)next()}},500);
+  setInterval(()=>{if(pub&&pub.ends){tick();if(pub.paused==null&&Date.now()+offset>=pub.ends&&!mancaLegame())next()}},500);
 }
 const FASI=['segreta','udienza','voto'];
 function logRighe(from){
@@ -7827,6 +7816,10 @@ function logRighe(from){
     }
   });
   return out;
+}
+// al primo atto il tempo scaduto non chiude la fase finché qualcuno non ha scelto il legame
+function mancaLegame(){
+  return pub.phase==='segreta'&&pub.night===1&&Object.keys(pub.players||{}).some(id=>free(id)&&!secret[id]?.dear&&!(acts[1]||{}).segreta?.[id]?.d);
 }
 function liveSpy(){
   if(!pub||!pub.players||!pub.night||moving)return;
@@ -7928,8 +7921,7 @@ function cronaca(comandi){
   const testo=pub.win?pub.msg.replace(pub.win,'').trim():pub.msg;
   return `<div class="cronaca"><p class="eyebrow">${fine?'Verdetto finale':'Atto '+(pub.phase==='segreta'?pub.night-1:pub.night)+' di '+pub.acts}</p><h1>${titolo}</h1>
   <p class="notizia">${esc(testo)}</p>${pub.win?`<p class="verdetto">${esc(pub.win)}</p>`:''}
-  ${fine?'<p><em class="ruolo r-mafia">Mafia</em><em class="ruolo r-legge">Legge</em><em class="ruolo r-citta">Cittadini</em></p>':''}
-  <ul>${players().map(([id,p])=>{const R=fine&&pub.ruoli?.[id];return `<li class="${p.status}"><span class="chi"><b>${esc(p.name)}</b>${R?`<em class="ruolo ${rcls(R)}">${esc(R)}</em>`:''}</span>${p.status==='gioco'&&fine?'':badge(p.status)}</li>`}).join('')}</ul>
+  <ul>${players().map(([id,p])=>{const R=fine&&pub.ruoli?.[id];return `<li class="${p.status}"><span class="chi"><b>${esc(p.name)}</b>${R?`<em class="ruolo ${/^(Boss|Mafioso)/.test(R)?'r-mafia':/^(Magistrato|Poliziotto)/.test(R)?'r-legge':'r-citta'}">${esc(R)}</em>`:''}</span>${p.status==='gioco'&&fine?'':badge(p.status)}</li>`}).join('')}</ul>
   ${!comandi?(fine?'':'<p>In attesa della prossima fase…</p>'):`<button type="button" class="primary-action" data-avanti>${fine?(isTV?'Scollega lo schermo':'Nuova partita'):pub.phase==='segreta'?'Passa al nuovo atto ('+pub.night+')':'Passa alla prossima fase'}</button>`}</div>`;
 }
 function bindCronaca(){
@@ -8154,7 +8146,7 @@ async function next(){
     else if(pub.phase==='voto'&&pub.night>=pub.acts)win='Atti terminati: la Mafia è ancora in libertà e vince.';
     if(win)up={phase:'fine',step:'fine',ends:null};
     if(!win)Object.assign(up,{paused:pub.min[up.phase]*60000,report:true});
-    await ref.child('pub').update({h:null,...(pub.fermo!=null?{fermo:win?null:pub.min[up.phase]*60000}:{}),win:win||null,...up,...extra,...census(pl),players:pl,msg:(msg+' '+win).trim()});
+    await ref.child('pub').update({h:null,win:win||null,...up,...extra,...census(pl),players:pl,msg:(msg+' '+win).trim()});
   }finally{busy=false}
 }
 
@@ -8204,12 +8196,10 @@ function sopra(){
   if(pub.report||pub.phase==='fine'){app.insertAdjacentHTML('beforeend','<div class="pausa verbale">'+cronaca(isHost)+'</div>');bindCronaca()}
   else if(pub.paused!=null)app.insertAdjacentHTML('beforeend',`<div class="pausa"><h2>${pub.stopped?'Partita sospesa':'Partita in pausa'}</h2><p>${pub.stopped?'Il master ha salvato la partita. Riprenderete con un nuovo codice.':'Attendi che il master la riprenda.'}</p></div>`);
 }
-const rcls=R=>/^(Boss|Mafioso)/.test(R)?'r-mafia':/^(Magistrato|Poliziotto)/.test(R)?'r-legge':'r-citta';
 function sapere(){
   const N=id=>esc(pub.players[id]?.name), v=[];
   if(pub.mag)v.push(['Magistrato',N(pub.mag)]);
-  v.unshift(['Il tuo ruolo',`<em class="ruolo ${rcls(mine.role)}">${esc(mine.role)}</em>${mine.agent?' (anche Poliziotto)':''}`]);
-  if(mine.mates)v.push([{Boss:'I tuoi scagnozzi',Mafioso:"L'altro scagnozzo",Magistrato:'I tuoi Poliziotti'}[mine.role]||'La tua squadra',esc(mine.mates)]);
+  if(mine.mates)v.push(['La tua squadra',esc(mine.mates)]);
   if(mine.cops)v.push(['Poliziotti',esc(mine.cops)]);
   if(mine.dear)v.push(['Legame più caro',N(mine.dear)]);
   if(mine.boss)v.push(['Bersaglio indicato dal Boss (atto '+mine.boss.night+')',N(mine.boss.t)]);
@@ -8221,7 +8211,7 @@ let fascAperto=false;
 function fascicoli(){
   if(pub.mag!==uid||pub.phase==='fine')return '';
   const L=Object.values(mine.fascicoli||{});
-  return `<details ${fascAperto?'open':''} ontoggle="fascAperto=this.open"><summary>📁 Dossier aperti (${L.length})</summary><div class="spia"><ul>${L.map(x=>`<li>${esc(x.t)}<br><small>${esc(mine.dossier?.[x.id]||'')}</small></li>`).join('')||'<li>Nessun dossier aperto.</li>'}</ul></div></details>`;
+  return `<details ${fascAperto?'open':''} ontoggle="fascAperto=this.open"><summary>Dossier aperti (${L.length})</summary><div class="spia"><ul>${L.map(x=>`<li>${esc(x.t)}<br><small>${esc(mine.dossier?.[x.id]||'')}</small></li>`).join('')||'<li>Nessun dossier aperto.</li>'}</ul></div></details>`;
 }
 function draw(){
   if(!pub)return;
@@ -8278,7 +8268,7 @@ function draw(){
       }
     }else{ask='<h2>Di chi sospetti?</h2>'+pick('t',[...ppl(),['-','Nun sacciu nenti']]);ready=form.t}
   }
-  if(f==='segreta'&&free(uid)&&N===1&&!mine.dear){ask='<h2>Il tuo legame più caro</h2><p class="action-help">Scegli un tuo familiare o amico. Potrebbe diventare bersaglio di un ricatto o associare anche te alla malavita.</p>'+pick('d',ppl())+ask;ready=ready&&form.d}
+  if(f==='segreta'&&free(uid)&&N===1&&!mine.dear){if(!ask)ready=true;ask='<h2>Il tuo legame più caro</h2><p class="action-help">Scegli un tuo familiare o amico. Potrebbe diventare bersaglio di un ricatto o associare anche te alla malavita.</p>'+pick('d',ppl())+ask;ready=ready&&form.d}
   if(f==='segreta'&&free(uid)&&mine.agent){
     if(pub.mag&&mine.orders?.night!==N){ask+=wait('Doppio gioco: attendi gli obiettivi del Magistrato…');ready=false}
     else{
@@ -8301,21 +8291,20 @@ function draw(){
     if(c)hear=`<div class="secret-result tone-blue">${c.kind}: <b>${nm(c.id)}</b></div>`;
     if(pub.mag===uid&&free(uid)){
       if(c){const multi=players().filter(([id])=>id!==c.id&&free(id));
-        const zitto=c.kind!=='testimonianza'&&form.v==='silenzio';
-        hear+=`<p class="witness-note">Dossier: ${esc(mine.dossier?.[c.id])}</p>`+(c.kind==='testimonianza'?'':pick('v',[['risposto','Ha risposto'],['silenzio','Facoltà di non rispondere']]))+(zitto?'':'<h2>Nomi menzionati</h2>'+multi.map(([id,p])=>`<button class="${form['m'+id]?'dark-action':'secondary-action'}" data-m="${id}">${esc(p.name)}${tag(id)}</button>`).join('')
-          +'<h2>Aggiungi al dossier</h2>'+(c.kind==='testimonianza'?pick('v',[['veritiera','Veritiera'],['discutibile','Discutibile']]):pick('j',[['veritiera','Veritiera'],['discutibile','Discutibile'],['','Nessuna nota']])))+`<button class="primary-action" id="rec" ${form.v?'':'disabled'}>Chiudi il fascicolo</button>`;
+        hear+=`<p class="witness-note">Dossier: ${esc(mine.dossier?.[c.id])}</p><h2>Nomi menzionati</h2>`+multi.map(([id,p])=>`<button class="${form['m'+id]?'dark-action':'secondary-action'}" data-m="${id}">${esc(p.name)}${tag(id)}</button>`).join('')
+          +(c.kind==='testimonianza'?pick('v',[['veritiera','Veritiera'],['discutibile','Discutibile']]):pick('v',[['risposto','Ha risposto'],['silenzio','Facoltà di non rispondere']])+'<h2>Nel dossier (facoltativo)</h2>'+pick('j',[['veritiera','Veritiera'],['discutibile','Discutibile']]))+`<button class="primary-action" id="rec" ${form.v?'':'disabled'}>Chiudi il fascicolo</button>`;
       }else{
         const cited=[...new Set((rec.testimonianza?.names||'').split(','))].filter(i=>i&&free(i)&&i!==uid);
         const sec=(k,ids)=>rec[k]||!ids.length?'':`<h2>${k}</h2>`+ids.map(i=>`<button class="secondary-action" data-open="${k}|${i}">${nm(i)}${tag(i)}</button>`).join('');
-        hear+=(!rec.testimonianza&&!rec.interrogatorio?'<p class="witness-note">Scegli: ascolti un volontario oppure interroghi chi vuoi.</p>'+(h.vol?'':'<p class="witness-note">Nessun volontario per ora.</p>')+sec('testimonianza',(h.vol||'').split(',').filter(Boolean))+sec('interrogatorio',ppl().map(x=>x[0])):'')+(rec.testimonianza&&cited.length&&!rec['interrogatorio aggiuntivo']?'<p class="witness-note">Sono stati fatti dei nomi: hai un interrogatorio extra. Scegline uno solo.</p>':'')+(rec.testimonianza?sec('interrogatorio aggiuntivo',cited):'')+'<button class="dark-action" id="close">Chiudi l\'udienza</button>';
+        hear+=(!rec.testimonianza&&!rec.interrogatorio?'<p class="witness-note">Scegli: ascolti un volontario oppure interroghi chi vuoi.</p>'+sec('testimonianza',(h.vol||'').split(',').filter(Boolean))+sec('interrogatorio',ppl().map(x=>x[0])):'')+(rec.testimonianza?sec('interrogatorio aggiuntivo',cited):'')+'<button class="dark-action" id="close">Chiudi l\'udienza</button>';
       }
-    }else if(free(uid)&&!rec.testimonianza&&!rec.interrogatorio&&!c)hear+=(acts[N]?.udienza?.[uid]?.vol||form.vol)?'<p class="witness-note">Ti sei offerto volontario. Attendi il Magistrato.</p>':'<button class="secondary-action" id="vol">Mi offro di testimoniare</button>';
+    }else if(free(uid)&&!rec.testimonianza&&!rec.interrogatorio&&!c)hear+='<button class="secondary-action" id="vol">Mi offro di testimoniare</button>';
   }
   const seen=free(uid)&&mine.seen?.night===N?mine.seen:null;
   const witness=seen?`<div class="secret-result tone-blue"><b>Sei testimone oculare.</b><p>${esc(seen.text)}</p>
     ${mine.tipSent===N?'<p>Soffiata inviata.</p>':`<p>Fai la soffiata ora, oppure tieni l'informazione per le fasi successive.</p>${pick('w',ppl())}${pick('wk',[['pericolo','In pericolo'],['sospetto','Sospetto']])}<button class="primary-action" id="tip" ${form.w&&form.wk?'':'disabled'}>Fai la soffiata alla polizia</button>`}</div>`:'';
   show(`${fascicoli()}<p class="action-help">${esc(pub.msg)}</p>
-  ${f==='udienza'?sapere():f==='segreta'?card():`<details><summary>Il tuo ruolo (tocca, di nascosto)</summary>${card()}</details>`}
+  ${f==='segreta'||f==='udienza'?card()+(f==='udienza'?sapere():''):`<details><summary>Il tuo ruolo (tocca, di nascosto)</summary>${card()}</details>`}
   ${mine.tip?`<div class="secret-result tone-blue">Soffiata: ${nm(mine.tip.t)} sembra ${mine.tip.k==='pericolo'?'in pericolo':'sospetto'}.</div>`:''}
   ${witness}
   ${done===pub.step?wait('Scelta inviata.'):ask+(ask&&f!=='udienza'&&!(mine.black&&f==='udienza')?`<button class="primary-action" id="ok" ${ready?'':'disabled'}>Conferma</button>`:'')}
@@ -8325,10 +8314,9 @@ function draw(){
   app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{form['m'+b.dataset.m]^=1;draw()});
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.open.split('|');form={};U.update({cur:{kind,id}})});
   if($('rec'))$('rec').onclick=()=>{const c=pub.h.cur, names=Object.keys(form).filter(k=>k[0]==='m'&&form[k]).map(k=>k.slice(1)).join();
-    const muto=form.v==='silenzio';
-    const o={cur:null,['rec/'+c.kind]:{id:c.id,names:muto?'':names,v:form.v,silent:muto,...(!muto&&form.j?{j:form.j}:{})}};form={};U.update(o)};
+    const o={cur:null,['rec/'+c.kind]:{id:c.id,names,v:form.v,silent:form.v==='silenzio',...(form.j?{j:form.j}:{})}};form={};U.update(o)};
   if($('close'))$('close').onclick=()=>U.update({done:true});
-  if($('vol'))$('vol').onclick=()=>U.update({vol:true}).then(()=>{form.vol=1;draw()},()=>alert('Tempo scaduto.'));
+  if($('vol'))$('vol').onclick=()=>U.update({vol:true}).then(()=>alert('Il Magistrato è stato avvisato.'));
   app.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>{form[e.dataset.s]=e.value;draw()});
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{form[b.dataset.f]=b.dataset.v;draw()});
   const send=o=>ref.child(`actions/${N}/${f}/${uid}`).update(o);
