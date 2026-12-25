@@ -8159,7 +8159,9 @@ async function claim(c,key){
   try{await r.set({key})}catch(e){return stop('Richiesta rifiutata: controlla il codice e le regole del database.')}
   r.on('value',s=>{const v=s.val();
     if(v?.ok===true){r.off();history.replaceState(null,'',location.pathname);pub=null;mine=null;askName=true;join(c)}
-    else if(v?.ok===false)stop('Codice non valido, oppure questo dispositivo controlla già un altro giocatore.')});
+    else if(v?.ok===false){r.off();db.ref(`rooms/${c}/pub/players/${uid}`).get().then(x=>x.val(),()=>null).then(io=>{
+      if(!io)return stop('Codice giocatore non valido. Cambia dopo ogni utilizzo: chiedi al master quello aggiornato.');
+      if(confirm('Questo browser controlla già il giocatore '+io.name+'. Vuoi rientrare come '+io.name+'?\nPer un altro giocatore usa un altro dispositivo o browser.')){history.replaceState(null,'',location.pathname);pub=null;mine=null;join(c)}else stop()})}});
 }
 function join(c){
   code=c;ref=db.ref('rooms/'+c);sessionStorage.setItem('cn',JSON.stringify({code:c}));try{if(!TEST)localStorage.setItem('cnLast',JSON.stringify({code:c}))}catch(e){}
