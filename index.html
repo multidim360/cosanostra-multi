@@ -7331,6 +7331,14 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 .ruolo{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;font-style:normal;font-weight:700;color:#fff}
 .r-mafia{background:#a3241d}.r-legge{background:#1f4f8c}.r-citta{background:#fff7df;color:#201f1b!important;border:1px solid #b79657}
 .fuori{text-align:center}.fuori .st{font-size:1.3em}
+#app .bersaglio{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 0;padding:12px;background:#fffaf0;color:#201f1b;border:2px solid #201f1b;border-radius:4px;text-align:left}
+#app .bersaglio.active{background:#f2c35a}
+#app .bersaglio:disabled{opacity:.5}
+#app .segmented.mafia-options{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.bersaglio b{flex:1}
+.bersaglio>span{display:flex;gap:4px;align-items:center}
+.bersaglio>span>svg{width:28px;height:28px;flex:none}
+.bersaglio>span:first-child>svg{fill:none;stroke:currentColor;stroke-width:2}
 .spia ul{padding-left:18px}.spia li{margin:6px 0}
 .voto{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin:10px 0;font-size:1.25em}
 .voto i{display:block;flex-basis:100%;height:8px;background:#b3121b}
@@ -7821,8 +7829,77 @@ function logRighe(from){
 function mancaLegame(){
   return pub.phase==='segreta'&&pub.night===1&&Object.keys(pub.players||{}).some(id=>free(id)&&!secret[id]?.dear&&!(acts[1]||{}).segreta?.[id]?.d);
 }
+const SCUDO='<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/></svg>';
+const LENTE='<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>';
+const colleghiScelte=c=>c&&c.night===pub.night?Object.entries(c.p||{}).filter(([i])=>i!==uid).map(x=>x[1]):[];
+const bersaglio=(dati,sx,nome,dx,aperto,off)=>`<button type="button" class="bersaglio${aperto?' active':''}" data-tg="${dati}"${off?' disabled':''}><span>${sx}</span><b>${nome}</b><span class="usati">${dx}</span></button>`;
+// si sceglie uno alla volta; a ogni atto comincia un collega diverso
+function turno(c,ruolo){
+  const nota=x=>`<p class="witness-note">${x}</p>`, nome=esc(pub.players[c?.turn]?.name);
+  if(c?.night!==pub.night||!c.turn)return {stop:nota('Attendi il tuo turno…')};
+  if(c.turn===uid)return {testa:nota(`<b>${c.go?'Tocca a te, '+ruolo:'Sei il primo '+ruolo}, scegli in fretta.</b>`)};
+  return {stop:nota(c.go?`Ora sta scegliendo <b>${nome}</b>.<br>Attendi il tuo turno.`:`Il primo a cominciare è <b>${nome}</b>.<br>Attendi la sua scelta e poi decidi come agire.`)};
+}
+function bersagli(T,K,S){
+  const g=turno(mine.squad,'Poliziotto');if(g.stop)return {html:g.stop,ok:false};
+  const N=pub.night, altri=colleghiScelte(mine.squad), tip=mine.tip?.night===N?mine.tip.t:null;
+  const L=[{t:pub.mag,k:'difesa'},...Object.values(mine.orders?.list||{}),...(tip?[{t:tip,k:'difesa'}]:[])]
+    .filter((o,i,A)=>o.t&&free(o.t)&&A.findIndex(x=>x.t===o.t&&x.k===o.k)===i);
+  let ok=false;
+  const html=g.testa+'<h2>Su chi intervieni?</h2>'+L.map(o=>{
+    const qui=altri.filter(x=>x.t===o.t&&x.k===o.k), perq=o.k==='perquisizione', off=perq&&qui.length>0;
+    const sel=form[T]===o.t&&form[K]===o.k&&!off, presi=qui.map(x=>x.s), mio=sel&&!presi.includes(form[S])?form[S]:null;
+    const dx=perq?(qui.length||sel?LENTE:''):[...presi,mio].filter(k=>SG[k]).map(k=>SG[k][0]).join('');
+    let sotto='';
+    if(sel){ok=perq||!!mio;sotto=perq?'<p class="witness-note">Perquisizione: premi Conferma.</p>':pick(S,gear(PS.filter(k=>!presi.includes(k))))}
+    return bersaglio([T,K,S,o.t,o.k].join('|'),perq?LENTE:SCUDO,esc(pub.players[o.t].name)+tag(o.t),dx,sel,off)+sotto;
+  }).join('');
+  return {html,ok};
+}
+function clan(){
+  const g=turno(mine.clan,'Mafioso');if(g.stop)return {html:g.stop,ok:false};
+  const N=pub.night, t=mine.boss.t, altri=colleghiScelte(mine.clan);
+  const ricatto=altri.some(x=>x.a==='ricatto'), arma=altri.find(x=>x.a==='attacco')?.s;
+  const scelte=ACTS.filter(([a])=>a==='astenuto'||(!ricatto&&(!arma||(arma==='rivoltella'&&a==='attacco'))));
+  const armi=cnArmi(N).filter(k=>!arma||k===arma), sel=form.mt===t;
+  const mia=sel&&form.a==='attacco'&&scelte.some(x=>x[0]==='attacco')&&armi.includes(form.s)?form.s:null;
+  const dx=(ricatto?'Ricatto':'')+[...altri.filter(x=>x.a==='attacco').map(x=>x.s),mia].filter(k=>SG[k]).map(k=>SG[k][0]).join('');
+  let html=g.testa+'<h2>Bersaglio indicato dal Boss</h2>'+bersaglio('mt|||'+t+'|','',esc(pub.players[t]?.name)+tag(t),dx,sel);
+  if(sel){
+    if(ricatto||arma)html+='<p class="witness-note">'+(ricatto?'Un compagno ha già scelto il ricatto: puoi solo astenerti.':arma==='rivoltella'?'Attacco con rivoltella in corso: puoi unirti solo con la rivoltella.':'Un compagno ha già scelto l’attacco: puoi solo astenerti.')+'</p>';
+    html+=pick('a',scelte)+(form.a==='attacco'&&scelte.some(x=>x[0]==='attacco')?pick('s',gear(armi)):form.a==='ricatto'&&!ricatto&&!arma?more():'');
+  }
+  const ok=sel&&(form.a==='astenuto'||!!mia||(form.a==='ricatto'&&!ricatto&&!arma&&!!form.n));
+  return {html,ok};
+}
+// il master comunica a ogni squadra le scelte già confermate
+function squadre(){
+  if(pub.phase!=='segreta')return;
+  const a=(acts[pub.night]||{}).segreta||{}, ids=Object.keys(pub.players).filter(i=>free(i)&&secret[i]);
+  const cop=i=>secret[i].role==='Poliziotto'||secret[i].agent, mob=i=>secret[i].role==='Mafioso';
+  const P={},M={};
+  for(const i of ids){const x=a[i];if(!x?.done)continue;
+    const [t,k,s]=secret[i].role==='Poliziotto'?[x.t,x.k,x.s]:[x.ct,x.ck,x.cs];
+    if(cop(i)&&t&&k)P[i]={t,k,...(k==='difesa'&&s?{s}:{})};
+    if(mob(i)&&(x.a==='ricatto'||x.a==='attacco'))M[i]={a:x.a,...(x.a==='attacco'&&x.s?{s:x.s}:{})};
+  }
+  // fila a rotazione: chi è fuori gioco, ha già scelto o è disconnesso viene saltato
+  const fila=chi=>{const tutti=Object.keys(pub.players).filter(i=>secret[i]&&chi(i)).sort(), n=tutti.length;
+    return tutti.map((_,j)=>tutti[(pub.night-1+j)%n]).filter(free)};
+  let passa=false;
+  const sig=c=>c&&c.night===pub.night?JSON.stringify([c.turn||'',c.go,Object.entries(c.p||{}).map(([i,v])=>[i,v.t,v.k,v.a,v.s]).sort()]):'';
+  for(const [chi,campo,p] of [[cop,'squad',P],[mob,'clan',M]])for(const i of ids.filter(chi))
+  {const f=fila(chi), turn=f.find(i=>!a[i]?.done&&(presence[i]||i===pub.hp))||null, v={night:pub.night,turn,go:f.some(i=>a[i]?.done),p};
+    if(sig(secret[i][campo])!==sig(v)){
+      if(turn&&secret[i][campo]?.night===pub.night&&secret[i][campo].turn!==turn)passa=true;
+      ref.child(`secret/${i}/${campo}`).set(v).catch(()=>{});
+    }}
+  // chi riceve il turno ha almeno 30 secondi
+  if(passa&&pub.paused==null&&pub.ends-Date.now()-offset<30000)ref.child('pub/ends').set(Date.now()+offset+30000);
+}
 function liveSpy(){
   if(!pub||!pub.players||!pub.night||moving)return;
+  squadre();
   const N=id=>pub.players[id]?.name||'?', F=[];
   for(let n=1;n<=pub.night;n++)for(const x of Object.values((acts[n]||{}).udienza||{}))for(const [k,c] of Object.entries(x.rec||{}))
     F.push({id:c.id,t:`Atto ${n} · ${k}: ${N(c.id)} - ${[c.v,c.j].filter(Boolean).join(', ')}${c.names?'; nomi: '+c.names.split(',').map(N).join(', '):''}`});
@@ -8252,7 +8329,7 @@ function draw(){
       if(bn.length){ask+='<h2>Attacco bonus: un ricatto è stato disobbedito</h2>'+pick('bt',bn.map(i=>[i,nm(i)]))+pick('bs',gear(cnArmi(N)));ready=ready&&form.bt&&form.bs}
     }else if(r==='Mafioso'){
       if(mine.boss?.night!==N) ask=wait('Attendi che il Boss ti comunichi il bersaglio…');
-      else{ask=`<h2>Il Boss indica ${nm(mine.boss.t)}</h2>`+pick('a',ACTS)+more();ready=okA()}
+      else{const m=clan();ask=m.html;ready=m.ok}
     }else if(r==='Magistrato'){
       const n=hasRole('Poliziotto')||0;
       for(let i=0;i<n;i++)ask+=`<h2>Obiettivo ${n>1?i+1:''} per la Polizia</h2>`+pick('t'+i,ppl(true))+pick('k'+i,[['difesa','Difesa'],['perquisizione','Perquisizione']]);
@@ -8261,11 +8338,9 @@ function draw(){
     }else if(r==='Poliziotto'){
       const boss_=hasRole('Magistrato');
       if(boss_&&mine.orders?.night!==N) ask=wait('Attendi gli obiettivi del Magistrato…');
+      else if(boss_){const b=bersagli('t','k','s');ask=b.html;ready=b.ok}
       else{
-        const L=boss_?mine.orders.list||[]:[], tip=mine.tip?.night===N?mine.tip.t:null;
-        const ids=boss_?[...new Set([...L.map(o=>o.t),pub.mag,tip].filter(x=>x&&free(x)))]:ppl(true).map(x=>x[0]);
-        ask=(L.length?wait('Il Magistrato indica: '+L.map(o=>`${nm(o.t)} (${o.k})`).join(', ')):'')+'<h2>Su chi intervieni?</h2>'+pick('t',ids.map(i=>[i,nm(i)]))
-          +pick('k',[['difesa','Difesa'],['perquisizione','Perquisizione']])+(form.k==='difesa'?pick('s',gear(PS)):'');
+        ask='<h2>Su chi intervieni?</h2>'+pick('t',ppl(true))+pick('k',[['difesa','Difesa'],['perquisizione','Perquisizione']])+(form.k==='difesa'?pick('s',gear(PS)):'');
         ready=form.t&&(form.k==='perquisizione'||form.s);
       }
     }else{ask='<h2>Di chi sospetti?</h2>'+pick('t',[...ppl(),['-','Nun sacciu nenti']]);ready=form.t}
@@ -8273,11 +8348,9 @@ function draw(){
   if(f==='segreta'&&free(uid)&&N===1&&!mine.dear){if(!ask)ready=true;ask='<h2>Il tuo legame più caro</h2><p class="action-help">Scegli un tuo familiare o amico. Potrebbe diventare bersaglio di un ricatto o associare anche te alla malavita.</p>'+pick('d',ppl())+ask;ready=ready&&form.d}
   if(f==='segreta'&&free(uid)&&mine.agent){
     if(pub.mag&&mine.orders?.night!==N){ask+=wait('Doppio gioco: attendi gli obiettivi del Magistrato…');ready=false}
+    else if(pub.mag){const b=bersagli('ct','ck','cs');ask+='<h2>Come Poliziotto</h2>'+b.html;ready=ready&&b.ok}
     else{
-      const L=pub.mag?mine.orders.list||[]:[], tip=mine.tip?.night===N?mine.tip.t:null;
-      const ids=pub.mag?[...new Set([...L.map(o=>o.t),pub.mag,tip].filter(x=>x&&free(x)))]:ppl(true).map(x=>x[0]);
-      ask+='<h2>Come Poliziotto: su chi intervieni?</h2>'+(L.length?wait('Il Magistrato indica: '+L.map(o=>`${nm(o.t)} (${o.k})`).join(', ')):'')+pick('ct',ids.map(i=>[i,nm(i)]))
-        +pick('ck',[['difesa','Difesa'],['perquisizione','Perquisizione']])+(form.ck==='difesa'?pick('cs',gear(PS)):'');
+      ask+='<h2>Come Poliziotto: su chi intervieni?</h2>'+pick('ct',ppl(true))+pick('ck',[['difesa','Difesa'],['perquisizione','Perquisizione']])+(form.ck==='difesa'?pick('cs',gear(PS)):'');
       ready=ready&&form.ct&&(form.ck==='perquisizione'||form.cs);
     }
   }
@@ -8319,6 +8392,8 @@ function draw(){
     const o={cur:null,['rec/'+c.kind]:{id:c.id,names,v:form.v,silent:form.v==='silenzio',...(form.j?{j:form.j}:{})}};form={};U.update(o)};
   if($('close'))$('close').onclick=()=>U.update({done:true});
   if($('vol'))$('vol').onclick=()=>U.update({vol:true}).then(()=>alert('Il Magistrato è stato avvisato.'));
+  app.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const [T,K,S,t,k]=b.dataset.tg.split('|');
+    if(T==='mt')form.mt=t;else if(form[T]!==t||form[K]!==k){form[T]=t;form[K]=k;delete form[S]}draw()});
   app.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>{form[e.dataset.s]=e.value;draw()});
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{form[b.dataset.f]=b.dataset.v;draw()});
   const send=o=>ref.child(`actions/${N}/${f}/${uid}`).update(o);
