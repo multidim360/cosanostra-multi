@@ -7335,6 +7335,7 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 #app .bersaglio.active{background:#f2c35a}
 #app .bersaglio:disabled{opacity:.5}
 #app .segmented.mafia-options{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.bersaglio svg.linea{fill:none;stroke:currentColor;stroke-width:2;width:28px;height:28px}
 .bersaglio b{flex:1}
 .bersaglio>span{display:flex;gap:4px;align-items:center}
 .bersaglio>span>svg{width:28px;height:28px;flex:none}
@@ -7829,8 +7830,8 @@ function logRighe(from){
 function mancaLegame(){
   return pub.phase==='segreta'&&pub.night===1&&Object.keys(pub.players||{}).some(id=>free(id)&&!secret[id]?.dear&&!(acts[1]||{}).segreta?.[id]?.d);
 }
-const SCUDO='<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/></svg>';
-const LENTE='<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>';
+const SCUDO='<svg class="linea" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/></svg>';
+const LENTE='<svg class="linea" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>';
 const colleghiScelte=c=>c&&c.night===pub.night?Object.entries(c.p||{}).filter(([i])=>i!==uid).map(x=>x[1]):[];
 const bersaglio=(dati,sx,nome,dx,aperto,off)=>`<button type="button" class="bersaglio${aperto?' active':''}" data-tg="${dati}"${off?' disabled':''}><span>${sx}</span><b>${nome}</b><span class="usati">${dx}</span></button>`;
 // scelta istantanea: chi tocca per primo prenota (transazione sul database)
