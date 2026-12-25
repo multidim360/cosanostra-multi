@@ -7345,6 +7345,13 @@ section.rules-modal{overflow-y:auto;padding-top:0}.rules-modal .modal-head{posit
 .voto i{display:block;flex-basis:100%;height:8px;background:#b3121b}
 </style>
 <div id="app" class="app-shell">Carico…</div>
+<script>
+/* test: ogni riquadro (?test&g=N) ha una memoria di sessione separata */
+(()=>{const u=new URLSearchParams(location.search), g=+u.get('g');if(!g||!u.has('test'))return;
+  const vera=window.sessionStorage, p='g'+g+':';
+  Object.defineProperty(window,'sessionStorage',{configurable:true,value:{getItem:k=>vera.getItem(p+k),setItem:(k,v)=>vera.setItem(p+k,v),removeItem:k=>vera.removeItem(p+k)}});
+  window.CN_BOT=g})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -7607,7 +7614,7 @@ const TEST=(()=>{try{if(new URLSearchParams(location.search).has('test'))session
 const saved=()=>{try{return JSON.parse(sessionStorage.getItem('cn')||(TEST?null:localStorage.getItem('cnLast')||localStorage.getItem('cnHost'))||'null')}catch(e){return null}};
 const forget=()=>{sessionStorage.removeItem('cn');if(TEST)return;try{localStorage.removeItem('cnHost');localStorage.removeItem('cnLast')}catch(e){}};
 async function connect(master){
-  const fb=master?firebase.initializeApp(firebaseConfig,'master'):TEST?firebase.initializeApp(firebaseConfig,'test'):firebase.initializeApp(firebaseConfig), auth=fb.auth();
+  const fb=master?firebase.initializeApp(firebaseConfig,'master'):TEST?firebase.initializeApp(firebaseConfig,'test'+(window.CN_BOT||'')):firebase.initializeApp(firebaseConfig), auth=fb.auth();
   await auth.setPersistence(firebase.auth.Auth.Persistence[TEST&&!master?'SESSION':'LOCAL']);
   const user=await new Promise(r=>{const off=auth.onAuthStateChanged(u=>{setTimeout(()=>off(),0);r(u)})});
   const l={uid:(user||(await auth.signInAnonymously()).user).uid,db:fb.database()};
@@ -7619,11 +7626,17 @@ async function online(master){
   try{({uid,db}=await (links[k]||(links[k]=connect(master))));return true}
   catch(e){delete links[k];alert('Collegamento al database non riuscito: apri il gioco dal tuo sito GitHub e controlla la connessione. ('+e.message+')');return false}
 }
+async function entraProva(c){
+  if(!await online())return;
+  try{await db.ref(`rooms/${c}/seats/${uid}`).set({name:'PROVA '+CN_BOT})}catch(e){}
+  join(c);
+}
 function start(){
   const u=new URLSearchParams(location.search), q=(u.get('s')||'').toUpperCase(), k=(u.get('p')||'').toUpperCase();
   const t=(u.get('tv')||'').toUpperCase().replace(/[^A-Z0-9]/g,''), old=sessionStorage.getItem('cnTV');
   if(t.length===9)return tv(t.slice(0,5),t.slice(5));
   if(old&&!q){const v=JSON.parse(old);return tv(v.code,v.key)}
+  if(window.CN_BOT&&q)return entraProva(q);
   q&&k?claim(q,k):q&&saved()?.code!==q?joinPage(q):home();
 }
 const BACK='<button class="secondary-action" id="back">Indietro</button>';
@@ -8548,4 +8561,39 @@ html.tv #app .two .row>span:first-child{flex:1 0 auto!important;max-width:100%;w
 .codici input{width:100%;min-width:0;box-sizing:border-box;margin:6px 0 0;text-align:center}
 .codici>span{font:700 2rem/1 sans-serif;padding-bottom:12px}
 </style>
+<style>
+#prova-btn{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99998;width:auto;margin:0;padding:12px 16px;border:0;border-radius:30px;background:#163f6b;color:#fff;font:700 15px sans-serif}
+#prova{position:fixed;inset:0;z-index:99999;overflow:auto;background:#222;color:#fff;font:15px sans-serif;padding:10px}
+#prova-btn[hidden],#prova[hidden]{display:none}
+#prova header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+#prova header input{width:80px;margin:0;min-height:0;padding:8px}
+#prova header button{width:auto;margin:0;min-height:0;padding:9px 14px}
+#prova-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+#prova-griglia iframe{display:block;width:100%;height:600px;border:2px solid #888;border-radius:8px;background:#fff}
+</style>
+<button type="button" id="prova-btn" hidden>🧪 Giocatori di prova</button>
+<div id="prova" hidden>
+  <header><label for="prova-n">Numero giocatori</label><input id="prova-n" type="number" inputmode="numeric" min="1" max="15" value="6">
+  <button type="button" id="prova-go">Genera</button><button type="button" id="prova-x">Torna al master</button></header>
+  <div id="prova-griglia"></div>
+</div>
+<script>
+(()=>{
+  const $$=id=>document.getElementById(id), griglia=$$('prova-griglia');
+  let stanza='';
+  setInterval(()=>{$$('prova-btn').hidden=!(TEST&&isHost&&!window.CN_BOT);
+    if(stanza&&stanza!==code){griglia.textContent='';stanza=''}},700);
+  $$('prova-btn').onclick=()=>$$('prova').hidden=false;
+  $$('prova-x').onclick=()=>$$('prova').hidden=true;
+  $$('prova-go').onclick=()=>{
+    const max=pub&&pub.hp?14:15, n=Math.min(max,Math.max(1,+$$('prova-n').value||1));
+    $$('prova-n').value=n;stanza=code;
+    for(let g=griglia.children.length+1;g<=n;g++){
+      const d=document.createElement('div'), f=document.createElement('iframe');
+      d.innerHTML='<b>PROVA '+g+'</b>';f.title='PROVA '+g;d.append(f);griglia.append(d);
+      setTimeout(()=>f.src=location.pathname+'?test&g='+g+'&s='+code,(g-1)*500);
+    }
+  };
+})();
+</script>
 </body></html>
