@@ -7574,7 +7574,7 @@ function header(){
   if(board()||!pub||pub.phase==='lobby'||!pub.players?.[uid]) return HEAD.replace('</header>',(G?'<span class="tasti">'+G+FS+'</span>':FS)+'</header>');
   return `<header class="app-header ph"><div class="mini"><span>C..<i>N!</i></span><small>MULTIPLAYER</small></div><b class="pname">${esc(pub.players[uid].name)}</b>
   <div class="pphase">${pub.phase==='fine'||pub.phase==='ruoli'?'':`Atto ${pub.night} - `}<strong>${{ruoli:'Il tuo ruolo',segreta:'Fase segreta',udienza:'Udienza',voto:'Votazione',fine:'Fine partita'}[pub.phase]}</strong></div>
-  <div class="pclock" id="clock" role="timer">${pub.ends?lcd(clock()):''}</div>${G}${FS}</header>`;
+  <div class="pclock" id="clock" role="timer">${pub.ends&&pub.phase!=='ruoli'?lcd(clock()):''}</div>${G}${FS}</header>`;
 }
 const show=h=>{app.classList.remove('home-on');app.classList.toggle('wide',isHost||isTV);paint();app.innerHTML=header()+'<main class="page-enter">'+h+'</main>'};
 const paint=()=>{for(const f of ['segreta','udienza','voto'])app.classList.toggle('h-'+f,board()&&pub?.phase===f&&!pub.report)};
@@ -7597,7 +7597,7 @@ const msLeft=()=>pub.paused??(pub.ends-Date.now()-offset);
 const SEG=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
 const BARS={a:'M3 0h12l-3 4H6z',b:'M18 2v13l-2 1-2-3V6z',c:'M18 30V17l-2-1-2 3v7z',d:'M3 32h12l-3-4H6z',e:'M0 30V17l2-1 2 3v7z',f:'M0 2v13l2 1 2-3V6z',g:'M3 16l3-2h6l3 2-3 2H6z'};
 const lcd=t=>[...t].map(ch=>ch===':'?'<svg viewBox="0 0 6 32"><path d="M1 8h4v4H1zM1 21h4v4H1z"/></svg>':`<svg viewBox="0 0 18 32">${[...SEG[+ch]].map(k=>`<path d="${BARS[k]}"/>`).join('')}</svg>`).join('');
-const tick=()=>{const e=$('clock');if(!e||!pub?.ends)return;const t=clock();if(e.dataset.t===t)return;e.dataset.t=t;if(e.classList.contains('pclock')){e.innerHTML=lcd(t);e.setAttribute('aria-label',t)}else e.textContent=t};
+const tick=()=>{const e=$('clock');if(!e||!pub?.ends||pub.phase==='ruoli')return;const t=clock();if(e.dataset.t===t)return;e.dataset.t=t;if(e.classList.contains('pclock')){e.innerHTML=lcd(t);e.setAttribute('aria-label',t)}else e.textContent=t};
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x%10).join('');
 const players=()=>list(pub.players).sort((a,b)=>a[1].name.localeCompare(b[1].name));
 const free=id=>pub.players[id]&&pub.players[id].status==='gioco';
@@ -7977,16 +7977,21 @@ function renames(){
   if(!pub||!pub.players||moving)return;
   for(const [id,x] of list((acts[0]||{}).nome)){ref.child('actions/0/nome/'+id).remove();if(x.nome&&pub.players[id])rename(id,String(x.nome).slice(0,20))}
 }
+/* votazione: il Magistrato non vota; nello spareggio votano tutti (lui compreso) tranne i nomi in ballottaggio */
+const ballottaggio=()=>pub.phase==='voto'&&pub.ballot?pub.ballot:null;
+const puoVotare=id=>free(id)&&(ballottaggio()?!ballottaggio().includes(id):id!==pub.mag);
+/* «Nun sacciu nenti» non è un voto: non si conta */
+const votiValidi=a=>Object.entries(a||{}).filter(([v,x])=>puoVotare(v)&&x.t&&free(x.t)&&(!ballottaggio()||(x.sp&&ballottaggio().includes(x.t))));
 function liveVotes(){
   if(!pub||pub.phase!=='voto'||pub.report||busy)return;
-  const n={};for(const [v,x] of list((acts[pub.night]||{}).voto))if(x.t&&free(v)&&(x.t==='-'||free(x.t)))n[x.t]=(n[x.t]||0)+1;
+  const n={};for(const [,x] of votiValidi((acts[pub.night]||{}).voto))n[x.t]=(n[x.t]||0)+1;
   const sig=o=>JSON.stringify(list(o).sort()), old=pub.tally?.night===pub.night?pub.tally.n:{};
   if(sig(n)!==sig(old))ref.child('pub/tally').set({night:pub.night,n}).catch(()=>{});
 }
 function votes(){
   if(pub.phase!=='voto')return '';
-  const v=list(pub.tally?.night===pub.night?pub.tally.n:{}).sort((a,b)=>b[1]-a[1]), max=v[0]?.[1];
-  return '<h2>Voti in diretta</h2>'+(v.map(([id,n])=>`<div class="voto"><b>${id==='-'?'Nun sacciu nenti':esc(pub.players[id]?.name)}</b><strong>${n} ${n===1?'voto':'voti'}</strong><i style="width:${n/max*100}%"></i></div>`).join('')||'<p>Ancora nessun voto.</p>');
+  const v=list(pub.tally?.night===pub.night?pub.tally.n:{}).filter(([id])=>id!=='-').sort((a,b)=>b[1]-a[1]), max=v[0]?.[1];
+  return '<h2>Voti in diretta</h2>'+(v.map(([id,n])=>`<div class="voto"><b>${esc(pub.players[id]?.name)}</b><strong>${n} ${n===1?'voto':'voti'}</strong><i style="width:${n/max*100}%"></i></div>`).join('')||'<p>Ancora nessun voto.</p>');
 }
 function drawHost(){
   liveVotes();liveSpy();renames();
@@ -8017,7 +8022,7 @@ function drawHost(){
   if(pub.report||pub.phase==='fine'){show(cronaca(true));bindCronaca();return}
   const n=list((acts[pub.night]||{})[pub.phase]).length;
   show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>${pub.phase==='ruoli'?'Prima del primo atto':`Atto ${pub.night} di ${pub.acts}`}</p>
-  ${pub.ends?`<div class="timer" id="clock">${clock()}</div>`:''}<p>${esc(pub.msg)}</p>${votes()}
+  ${pub.ends&&pub.phase!=='ruoli'?`<div class="timer" id="clock">${clock()}</div>`:''}<p>${esc(pub.msg)}</p>${votes()}
   ${pub.phase!=='udienza'&&pub.ends?`<p>Scelte ricevute: ${n}</p>`:''}
   ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}
   <div class="ctrl">${pub.ends?`<button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Chiudi la fase ora</button>
@@ -8128,9 +8133,10 @@ function drawTV(){
     new QRCode($('qr'),{text:location.origin+location.pathname+'?s='+code,width:220,height:220});return;
   }
   if(pub.report||pub.phase==='fine'){show(cronaca(true));bindCronaca();return}
-  show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>${pub.phase==='ruoli'?'Prima del primo atto':`Atto ${pub.night} di ${pub.acts}`}</p><div class="timer" id="clock">${clock()}</div><p>${esc(pub.msg)}</p>${votes()}
+  const voti=Object.fromEntries(list(pub.phase==='voto'&&pub.tally?.night===pub.night?pub.tally.n:{}));
+  show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>${pub.phase==='ruoli'?'Prima del primo atto':`Atto ${pub.night} di ${pub.acts}`}</p>${pub.phase!=='ruoli'?`<div class="timer" id="clock">${clock()}</div>`:''}<p>${esc(pub.msg)}</p>
   ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}<div class="ctrl"><button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Passa alla prossima fase</button></div></section>
-  <section><h2>Giocatori</h2>${players().map(([id,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}${fatto(id)}</span>${badge(p.status)}</div>`).join('')}</section></div>`);
+  <section><h2>Giocatori</h2>${players().map(([id,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}${fatto(id)}${voti[id]?`<b class="nvoti">${voti[id]} ${voti[id]===1?'voto':'voti'}</b>`:''}</span>${badge(p.status)}</div>`).join('')}</section></div>`);
   $('pause').onclick=()=>send(pub.paused!=null?'resume':'pause');
   $('skip').onclick=()=>send('next');
 }
@@ -8152,7 +8158,7 @@ async function deal(){
   await ref.child('pub').update({players:pl,...phase('ruoli',0),...census(pl),msg:'Leggi bene il tuo ruolo e il tuo obiettivo, scegli il tuo legame più caro e conferma.'});
 }
 const census=pl=>{const has={};let mag=null;for(const id in pl)if(pl[id].status==='gioco'){const r=secret[id].role;has[r]=(has[r]||0)+1;if(secret[id].agent)has.Poliziotto=(has.Poliziotto||0)+1;if(r==='Magistrato'||secret[id].judge)mag=id}return{has,mag}};
-const phase=(f,night)=>({phase:f,night,step:night+'_'+f,ends:Date.now()+offset+(pub.min[f]||3)*60000});
+const phase=(f,night)=>({phase:f,night,step:night+'_'+f,ends:Date.now()+offset+(f==='ruoli'?864e5:pub.min[f]*60000)});
 
 const MOB=r=>r==='Boss'||r==='Mafioso';
 const isCop=id=>secret[id]?.role==='Poliziotto'||!!secret[id]?.agent;
@@ -8173,7 +8179,7 @@ function react(){
   if(!pub||!pub.ends||pub.paused!=null||moving||!Object.keys(secret).length)return;
   const a=(acts[pub.night]||{})[pub.phase]||{}, N=pub.night, up={}, nm=id=>pub.players[id].name;
   /* elenco pubblico di chi ha gia' scelto in questa fase (mai cosa ha scelto) */
-  const fatti=pub.step+':'+Object.keys(pub.players).filter(id=>free(id)&&(a[id]?.done||a[id]?.vol)).join();
+  const fatti=pub.step+':'+Object.keys(pub.players).filter(id=>pub.phase==='voto'?puoVotare(id)&&a[id]?.done&&(!ballottaggio()||a[id].sp):free(id)&&(a[id]?.done||a[id]?.vol)).join();
   if(fatti!==pub.done)ref.child('pub/done').set(fatti);
   const police=by('Poliziotto'), mag=pub.mag&&free(pub.mag)?pub.mag:null, b=boss();
   const colleghi=police.map(nm).join(', ');
@@ -8206,7 +8212,7 @@ function react(){
     if(a[mag]?.done) police.forEach(id=>up[id+'/orders']={list:a[mag].orders||[],night:N});
   }
   // tutti hanno scelto (in udienza: il Magistrato l'ha chiusa): la fase finisce tra 5 secondi
-  const scelto=pub.phase==='udienza'?!!(mag&&a[mag]?.done):Object.keys(pub.players).filter(free).every(id=>a[id]?.done);
+  const scelto=pub.phase==='udienza'?!!(mag&&a[mag]?.done):pub.phase==='voto'?Object.keys(pub.players).filter(puoVotare).every(id=>a[id]?.done&&(!ballottaggio()||a[id].sp)):Object.keys(pub.players).filter(free).every(id=>a[id]?.done);
   if(scelto&&pub.ends-Date.now()-offset>5000) ref.child('pub/ends').set(Date.now()+offset+5000);
   if(Object.keys(up).length)ref.child('secret').update(up);
 }
@@ -8245,13 +8251,23 @@ async function next(){
       up=phase('udienza',pub.night);
     }else if(pub.phase==='udienza'){up=phase('voto',pub.night);msg='La giuria popolare vota chi arrestare.'}
     else{
-      const n={};Object.entries(a).forEach(([v,{t}])=>{if(free(v)&&free(t))n[t]=(n[t]||0)+1});
+      const n={};votiValidi(a).forEach(([,{t}])=>n[t]=(n[t]||0)+1);
+      const spareggio=ballottaggio();
       const top=Object.entries(n).sort((x,y)=>y[1]-x[1]);
       if(top[0]&&(!top[1]||top[0][1]>top[1][1])){pl[top[0][0]].status='prigione';msg=`${name(top[0][0])} va in prigione.`}
       else msg='Nessun arresto: parità o nessun voto.';
+      const pari=top.filter(x=>x[1]===top[0][1]).map(x=>x[0]);
+      /* primo pareggio: si rivota solo tra i nomi a pari merito */
+      if(!spareggio&&pari.length>1&&Object.keys(pl).some(id=>free(id)&&!pari.includes(id))){
+        for(const id in pl){const bl=secret[id].black, t=a[id]?.t;
+          if(puoVotare(id)&&bl?.night===pub.night&&t&&t!=='-'&&t!==bl.name)await ref.child(`secret/${id}/disob`).set(pub.night)}
+        await ref.child('pub').update({h:null,tally:null,done:null,...phase('voto',pub.night),step:pub.night+'_voto_sp',ends:Date.now()+offset+60000,ballot:pari,msg:`Parità: spareggio tra ${pari.map(name).join(' e ')}.`});
+        return;
+      }
+      if(spareggio&&pari.length>1)msg='Nessun arresto: parità anche allo spareggio.';
       let bad=null;
       for(const id in pl){const bl=secret[id].black;
-        if(secret[id].disob===pub.night||(free(id)&&bl?.night===pub.night&&a[id]?.t&&a[id].t!=='-'&&a[id].t!==bl.name))bad=id;}
+        if(secret[id].disob===pub.night||(puoVotare(id)&&bl?.night===pub.night&&a[id]?.t&&a[id].t!=='-'&&a[id].t!==bl.name&&(!spareggio||(a[id].sp&&spareggio.includes(bl.name)))))bad=id;}
       const bb=boss();
       if(bad&&bb){const d=secret[bad].dear;await ref.child(`secret/${bb}/bonus`).set({ids:[bad,d].filter((i,k)=>i&&pl[i].status==='gioco'&&!(k&&MOB(secret[i].role))).join(),night:pub.night+1})}
       up=phase('segreta',pub.night+1);
@@ -8285,7 +8301,7 @@ async function next(){
     else if(pub.phase==='voto'&&pub.night>=pub.acts)win='Atti terminati: la Mafia è ancora in libertà e vince.';
     if(win)up={phase:'fine',step:'fine',ends:null};
     if(!win)Object.assign(up,{paused:pub.min[up.phase]*60000,report:true});
-    await ref.child('pub').update({h:null,win:win||null,...up,...extra,...census(pl),players:pl,msg:(msg+' '+win).trim()});
+    await ref.child('pub').update({h:null,ballot:null,win:win||null,...up,...extra,...census(pl),players:pl,msg:(msg+' '+win).trim()});
   }finally{busy=false}
 }
 
@@ -8409,6 +8425,7 @@ function draw(){
       }
     }else{ask='<h2>Di chi sospetti?</h2>'+pick('t',[...ppl(),['-','Nun sacciu nenti']]);ready=form.t}
   }
+  let hearVoto='';
   if(f==='ruoli'&&free(uid)){
     ask=mine.dear?'<p class="witness-note">Hai già scelto il tuo legame. Conferma quando hai letto il ruolo.</p>':'<h2>Il tuo legame più caro</h2><p class="action-help">Scegli un tuo familiare o amico. Potrebbe diventare bersaglio di un ricatto o associare anche te alla malavita.</p>'+pick('d',ppl());
     ready=!!(mine.dear||form.d);
@@ -8426,9 +8443,15 @@ function draw(){
     if(!(pub.mag&&free(pub.mag))){ask+='<h2>Elezione del nuovo Magistrato</h2>'+pick('e',ppl(true));ready=ready&&form.e}
     else if(pub.np&&pub.mag===uid){ask+='<h2>Scegli in segreto il nuovo Poliziotto</h2>'+pick('np',ppl());ready=ready&&form.np}
   }
-  if(free(uid)&&f==='voto'){ask='<h2>Chi deve andare in prigione?</h2>'+pick('t',[...ppl(),['-','Nun sacciu nenti']]);ready=form.t}
+  if(free(uid)&&f==='voto'){
+    const sp=ballottaggio();
+    if(sp&&form.t&&form.t!=='-'&&!sp.includes(form.t))delete form.t;
+    if(puoVotare(uid)){ask=`<h2>${sp?'Spareggio: chi deve andare in prigione?':'Chi deve andare in prigione?'}</h2>`+pick('t',[...(sp?ppl(true).filter(([id])=>sp.includes(id)):ppl()),['-','Nun sacciu nenti']]);ready=form.t}
+    else ask='';
+    if(!ask)hearVoto=sp?'Sei tra i nomi dello spareggio: non puoi votare.':'Il Magistrato non partecipa alla votazione.';
+  }
   if(mine.black?.night===N&&free(uid)&&f!=='segreta')ask=`<div class="secret-result tone-red">Sei stato ricattato dalla Mafia. Fai il nome di <b>${nm(mine.black.name)}</b> nella votazione e nell'interrogatorio, oppure avvaliti della facoltà di non rispondere. Se fai un altro nome, la Mafia guadagna un attacco bonus contro di te o il tuo legame più caro.</div>`+ask;
-  let hear='';
+  let hear=hearVoto?`<p class="witness-note">${hearVoto}</p>`:'';
   if(f==='udienza'){
     const h=pub.h||{}, rec=h.rec||{}, c=h.cur;
     if(c)hear=`<div class="secret-result tone-blue">${c.kind}: <b>${nm(c.id)}</b></div>`;
@@ -8468,6 +8491,7 @@ function draw(){
   const fail=()=>alert('Tempo scaduto.');
   if($('ok'))$('ok').onclick=()=>{
     const o={done:true};
+    if(f==='voto'&&ballottaggio())o.sp=true;
     if(r==='Magistrato'&&f==='segreta')o.orders=Object.keys(form).filter(k=>/^t\d/.test(k)).map(k=>({t:form[k],k:form['k'+k.slice(1)]}));
     if(form.d)o.d=form.d;
     for(const k of ['e','np','ct','ck','cs'])if(form[k])o[k]=form[k];
@@ -8677,4 +8701,5 @@ html.tv #app .two .row>span:first-child{flex:1 0 auto!important;max-width:100%;w
 #app .soffiata .segmented button *{color:inherit}
 #app .soffiata .primary-action *{color:inherit}
 </style>
+<style>#app .row .nvoti{display:inline-block;margin-left:8px;padding:0 8px;border-radius:4px;background:#b3121b;color:#fff!important;text-decoration:none;white-space:nowrap}</style>
 </body></html>
