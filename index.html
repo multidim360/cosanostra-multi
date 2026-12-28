@@ -7230,10 +7230,13 @@ html.tv #app:before{display:none}
 html.tv #app>main{max-width:none!important;min-height:0!important}
 html.tv .giocatori{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-content:start}
 html.tv .giocatori>h2{grid-column:1/-1}
-#tvframe{position:fixed;box-sizing:border-box;border:8px solid #201f1b;pointer-events:none;z-index:40}
-#tvbar{position:fixed;display:flex;gap:8px;z-index:41}
-#tvbar button{min-width:56px;height:100%;font:700 18px/1 sans-serif;background:#201f1b;color:#fff;border:2px solid #fff;border-radius:2px;cursor:pointer}
-#tvbar button:focus-visible{outline:3px solid #d6a62c}
+/* testata più bassa: meno nero sopra */
+html.tv #app .app-header{padding-top:4px;padding-bottom:4px;min-height:0}
+html.tv #app .app-header>img{flex-basis:270px}
+/* A− e A+ dentro la testata, a sinistra del tasto schermo intero */
+.tvz{display:flex;gap:8px;margin-left:auto}
+.tvz button{min-width:56px;height:44px;margin:0;font:700 18px/1 sans-serif;background:#201f1b;color:#fff;border:2px solid #f7f0df;border-radius:3px;cursor:pointer}
+.tvz button:focus-visible{outline:3px solid #d6a62c}
 </style>
 </head><body><style>
 #app.home-on,#app.home-on:before{width:min(100%,1180px)}
@@ -8151,31 +8154,29 @@ async function tv(c,key){
 // Schermo TV: tutto dentro un riquadro che riempie lo schermo, e tasti per la grandezza del testo
 let tvZoom=1;try{tvZoom=+localStorage.getItem('cnTvZoom')||1}catch(e){}
 function fitTV(){
-  let f=$('tvframe');
-  if(!isTV){if(f){f.remove();$('tvbar').remove();app.removeAttribute('style');document.documentElement.classList.remove('tv')}return}
-  if(!f){
-    document.documentElement.classList.add('tv');
-    document.body.insertAdjacentHTML('beforeend','<div id="tvframe"></div><div id="tvbar"><button type="button" data-z="-1" aria-label="Diminuisci il testo">A−</button><button type="button" data-z="1" aria-label="Ingrandisci il testo">A+</button></div>');
-    f=$('tvframe');
-    // si riparte dalla grandezza che si vede davvero, così ogni pressione ha effetto
-    $('tvbar').onclick=e=>{const d=+e.target.dataset.z;if(!d)return;
-      tvZoom=Math.min(2,Math.max(.6,(d>0?tvZoom:Math.min(tvZoom,+f.dataset.z))+d*.1));
-      try{localStorage.setItem('cnTvZoom',tvZoom)}catch(x){}fitTV()};
-  }
-  const M=8, vw=innerWidth, vh=innerHeight;
-  const W=vw-2*M, H=vh-2*M, x=M, y=M, base=Math.min(W,H*16/9)/1280;
-  Object.assign(f.style,{left:x+'px',top:y+'px',width:W+'px',height:H+'px'});
-  const iw=W-2*M, ih=H-2*M;
+  const root=document.documentElement;
+  if(!isTV){if(root.classList.contains('tv')){app.removeAttribute('style');root.classList.remove('tv')}return}
+  root.classList.add('tv');
+  const fs=app.querySelector('.app-header .fs');
+  if(fs&&!app.querySelector('.tvz'))fs.insertAdjacentHTML('beforebegin','<span class="tvz"><button type="button" data-z="-1" aria-label="Diminuisci il testo">A−</button><button type="button" data-z="1" aria-label="Ingrandisci il testo">A+</button></span>');
+  // bordo nero: MX ai lati, MY sopra e sotto
+  const MX=16, MY=4, vw=innerWidth, vh=innerHeight;
+  const iw=vw-2*MX, ih=vh-2*MY, base=Math.min(vw-16,(vh-16)*16/9)/1280;
   let s=base*tvZoom;
-  const prova=()=>{Object.assign(app.style,{left:x+M+'px',top:y+M+'px',width:iw/s+'px',height:'auto',transform:`scale(${s})`});return app.scrollHeight<=ih/s+1&&app.scrollWidth<=iw/s+1};
+  const prova=()=>{Object.assign(app.style,{left:MX+'px',top:MY+'px',width:iw/s+'px',height:'auto',transform:`scale(${s})`});return app.scrollHeight<=ih/s+1&&app.scrollWidth<=iw/s+1};
   // se non ci sta, si rimpicciolisce finché entra tutto
   for(let i=0;i<60&&!prova();i++)s*=.96;
-  app.style.height=ih/s+'px';f.dataset.z=s/base;
-  // A− e A+ stanno a sinistra del tasto schermo intero, alti quanto lui
-  const r=app.querySelector('.app-header .fs')?.getBoundingClientRect();
-  Object.assign($('tvbar').style,r?{top:r.top+'px',right:vw-r.left+8+'px',height:r.height+'px'}:{top:y+M+'px',right:x+M+'px',height:'40px'});
+  app.style.height=ih/s+'px';app.dataset.z=s/base;
 }
+// si riparte dalla grandezza che si vede davvero, così ogni pressione ha effetto
+app.addEventListener('click',e=>{const d=+e.target.closest('.tvz button')?.dataset.z;if(!d)return;
+  tvZoom=Math.min(2,Math.max(.6,(d>0?tvZoom:Math.min(tvZoom,+app.dataset.z))+d*.1));
+  try{localStorage.setItem('cnTvZoom',tvZoom)}catch(x){}fitTV()});
 let tvRaf=0;const rifai=()=>{cancelAnimationFrame(tvRaf);tvRaf=requestAnimationFrame(fitTV)};
+// alcune TV cambiano le misure in ritardo quando si entra a schermo intero: si ricalcola più volte
+const dopo=()=>{rifai();[150,500,1200].forEach(t=>setTimeout(rifai,t))};
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,dopo);
+addEventListener('orientationchange',dopo);window.visualViewport?.addEventListener('resize',rifai);
 new MutationObserver(rifai).observe(app,{childList:true,subtree:true});
 addEventListener('resize',rifai);addEventListener('load',rifai,true);
 // panoramica delle fazioni: solo i numeri, nessun nome
