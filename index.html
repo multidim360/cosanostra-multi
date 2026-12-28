@@ -7223,7 +7223,19 @@ input{width:100%;box-sizing:border-box;padding:14px;margin:6px 0;border:2px soli
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:440px;margin:22px auto}
 .tile{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:#fff8e9;border:2px solid var(--ink);box-shadow:6px 6px 0 var(--red);font:700 1.05rem var(--font-condensed);text-transform:uppercase;cursor:pointer}
 .tile.red{background:var(--red);border-color:var(--red);box-shadow:6px 6px 0 var(--ink)}.tile:active{transform:translate(3px,3px)}
-.tile svg{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}.tile small{opacity:.8}</style></head><body><style>
+.tile svg{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}.tile small{opacity:.8}</style><style>/* Schermo TV in 16:9 */
+html.tv,html.tv body{overflow:hidden;margin:0;padding:0;height:100%}
+html.tv #app{position:fixed!important;margin:0!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;overflow:hidden;box-sizing:border-box;transform-origin:0 0}
+html.tv #app:before{display:none}
+html.tv #app>main{max-width:none!important;min-height:0!important}
+html.tv .giocatori{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-content:start}
+html.tv .giocatori>h2{grid-column:1/-1}
+#tvframe{position:fixed;box-sizing:border-box;border:8px solid #201f1b;pointer-events:none;z-index:40}
+#tvbar{position:fixed;display:flex;gap:8px;z-index:41}
+#tvbar button{min-width:56px;height:40px;font:700 18px/1 sans-serif;background:#201f1b;color:#fff;border:2px solid #fff;border-radius:2px;cursor:pointer}
+#tvbar button:focus-visible{outline:3px solid #d6a62c}
+</style>
+</head><body><style>
 #app.home-on,#app.home-on:before{width:min(100%,1180px)}
 #app main.home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;align-items:stretch;padding:26px 20px;position:relative;z-index:1}
 .home-logo{display:block;width:100%}.home-sub{margin:8px 0 16px;font:800 clamp(1.2rem,3vw,1.9rem) var(--font-condensed);text-transform:uppercase;color:#14386b}
@@ -8136,6 +8148,34 @@ async function tv(c,key){
     setInterval(tick,500);
   });
 }
+// Schermo TV: tutto dentro un riquadro 16:9 con bordo, e tasti per la grandezza del testo
+let tvZoom=1;try{tvZoom=+localStorage.getItem('cnTvZoom')||1}catch(e){}
+function fitTV(){
+  let f=$('tvframe');
+  if(!isTV){if(f){f.remove();$('tvbar').remove();app.removeAttribute('style');document.documentElement.classList.remove('tv')}return}
+  if(!f){
+    document.documentElement.classList.add('tv');
+    document.body.insertAdjacentHTML('beforeend','<div id="tvframe"></div><div id="tvbar"><button type="button" data-z="-1" aria-label="Diminuisci il testo">A−</button><button type="button" data-z="1" aria-label="Ingrandisci il testo">A+</button></div>');
+    f=$('tvframe');
+    // si riparte dalla grandezza che si vede davvero, così ogni pressione ha effetto
+    $('tvbar').onclick=e=>{const d=+e.target.dataset.z;if(!d)return;
+      tvZoom=Math.min(2,Math.max(.6,(d>0?tvZoom:Math.min(tvZoom,+f.dataset.z))+d*.1));
+      try{localStorage.setItem('cnTvZoom',tvZoom)}catch(x){}fitTV()};
+  }
+  const M=8, BAR=44, vw=innerWidth, vh=innerHeight;
+  const W=Math.min(vw-2*M,(vh-2*M)*16/9), H=W*9/16, x=(vw-W)/2, y=(vh-H)/2, base=W/1280;
+  Object.assign(f.style,{left:x+'px',top:y+'px',width:W+'px',height:H+'px'});
+  Object.assign($('tvbar').style,{right:x+M+4+'px',bottom:y+M+2+'px'});
+  const iw=W-2*M, ih=H-2*M-BAR;
+  let s=base*tvZoom;
+  const prova=()=>{Object.assign(app.style,{left:x+M+'px',top:y+M+'px',width:iw/s+'px',height:'auto',transform:`scale(${s})`});return app.scrollHeight<=ih/s+1&&app.scrollWidth<=iw/s+1};
+  // se non ci sta, si rimpicciolisce finché entra tutto
+  for(let i=0;i<60&&!prova();i++)s*=.96;
+  app.style.height=ih/s+'px';f.dataset.z=s/base;
+}
+let tvRaf=0;const rifai=()=>{cancelAnimationFrame(tvRaf);tvRaf=requestAnimationFrame(fitTV)};
+new MutationObserver(rifai).observe(app,{childList:true,subtree:true});
+addEventListener('resize',rifai);addEventListener('load',rifai,true);
 // panoramica delle fazioni: solo i numeri, nessun nome
 function bilancio(n){
   const k=Math.min(20,Math.max(6,n)), [m,p,c]=ROLES[k];
@@ -8155,7 +8195,7 @@ function drawTV(){
   if(pub.report||pub.phase==='fine'){show(cronaca(true));bindCronaca();return}
   show(`<div class="two"><section><h1>${PHASES[pub.phase]}</h1><p>Atto ${pub.night} di ${pub.acts}</p><div class="timer" id="clock">${clock()}</div><p>${esc(pub.msg)}</p>${votes()}
   ${pub.paused!=null?'<h2>Partita in pausa</h2>':''}<div class="ctrl"><button class="primary-action" id="pause">${pub.paused!=null?'Riprendi':'Pausa'}</button><button class="secondary-action" id="skip" ${pub.paused!=null?'disabled':''}>Passa alla prossima fase</button></div></section>
-  <section><h2>Giocatori</h2>${players().map(([,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}</span>${badge(p.status)}</div>`).join('')}</section></div>`);
+  <section class="giocatori"><h2>Giocatori</h2>${players().map(([,p])=>`<div class="row"><span class="${p.status}">${esc(p.name)}</span>${badge(p.status)}</div>`).join('')}</section></div>`);
   $('pause').onclick=()=>send(pub.paused!=null?'resume':'pause');
   $('skip').onclick=()=>send('next');
 }
