@@ -7244,6 +7244,10 @@ html.tv #app .app-header>img{flex-basis:270px}
 .tvz{display:flex;gap:8px;margin-left:auto}
 .tvz button{min-width:56px;height:44px;margin:0;font:700 18px/1 sans-serif;background:#201f1b;color:#fff;border:2px solid #f7f0df;border-radius:3px;cursor:pointer}
 .tvz button:focus-visible{outline:3px solid #d6a62c}
+.tvz .tvc{display:flex;align-items:center;justify-content:center;padding:8px}.tvz .tvc svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.tvz .tvc[aria-pressed="true"]{background:#d6a62c;border-color:#d6a62c;color:#201f1b}
+/* tasto selezionato con le frecce: ben visibile anche da lontano, su tutti gli sfondi */
+html.tv #app button.tvf{outline:5px solid #ff8a00!important;outline-offset:3px;box-shadow:0 0 0 11px #201f1b,0 0 22px 12px #ff8a00!important}
 </style>
 </head><body><style>
 #app.home-on,#app.home-on:before{width:min(100%,1180px)}
@@ -7729,7 +7733,7 @@ function newPage(){
   <label>Minuti votazione<input id="t3" type="number" value="2" min="1"></label>
   <label>Atti (notti)<input id="na" type="number" value="6" min="4" max="8"></label>
   <h2 class="cfg-title">Configura le regole di fine partita e sostituzione ruolo</h2>
-  ${ruleSelects()}
+  ${ruleSelects({cj:'boss'})}
   <button class="dark-action" id="new">Crea la partita</button>
   <button class="secondary-action" id="hb">&#8635; Riprendi da un backup</button>
   <input type="file" id="bk" accept=".json,application/json" hidden>${BACK}`);
@@ -8187,7 +8191,7 @@ function fitTV(){
   if(!isTV){if(root.classList.contains('tv')){app.removeAttribute('style');root.classList.remove('tv')}return}
   root.classList.add('tv');
   const fs=app.querySelector('.app-header .fs');
-  if(fs&&!app.querySelector('.tvz'))fs.insertAdjacentHTML('beforebegin','<span class="tvz"><button type="button" data-z="-1" aria-label="Diminuisci il testo">A−</button><button type="button" data-z="1" aria-label="Ingrandisci il testo">A+</button></span>');
+  if(fs&&!app.querySelector('.tvz'))fs.insertAdjacentHTML('beforebegin','<span class="tvz">'+TVC+'<button type="button" data-z="-1" aria-label="Diminuisci il testo">A−</button><button type="button" data-z="1" aria-label="Ingrandisci il testo">A+</button></span>');
   // bordo nero: MX ai lati, MY sopra e sotto
   const MX=16, MY=4, vw=innerWidth, vh=innerHeight;
   const iw=vw-2*MX, ih=vh-2*MY, base=Math.min(vw-16,(vh-16)*16/9)/1280;
@@ -8196,6 +8200,7 @@ function fitTV(){
   // se non ci sta, si rimpicciolisce finché entra tutto
   for(let i=0;i<60&&!prova();i++)s*=.96;
   app.style.height=ih/s+'px';app.dataset.z=s/base;
+  tvSegna();
 }
 // si riparte dalla grandezza che si vede davvero, così ogni pressione ha effetto
 app.addEventListener('click',e=>{const d=+e.target.closest('.tvz button')?.dataset.z;if(!d)return;
@@ -8208,6 +8213,55 @@ for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventL
 addEventListener('orientationchange',dopo);window.visualViewport?.addEventListener('resize',rifai);
 new MutationObserver(rifai).observe(app,{childList:true,subtree:true});
 addEventListener('resize',rifai);addEventListener('load',rifai,true);
+/* Schermo TV: frecce del telecomando (o della tastiera) per spostarsi fra i tasti, OK/Invio per premerli.
+   Il tasto col cursore le disattiva e restituisce le frecce al browser, per muovere il puntatore. */
+const TVC='<button type="button" class="tvc" aria-label="Naviga con il cursore" title="Naviga con il cursore" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5 4 6.5-3 2-4-6.500-5 4.500z"/></svg></button>';
+let tvCursore=false, tvSel=null; // tvSel: tasto selezionato, ricordato anche quando lo schermo si ridisegna
+const tvTasti=()=>[...app.querySelectorAll('button')].filter(b=>!b.disabled&&!b.closest('.chips')&&b.getClientRects().length);
+const tvNome=b=>b.id||(b.hasAttribute('data-avanti')?'avanti':b.dataset.z?'z'+b.dataset.z:b.classList.contains('tvc')?'cursore':b.getAttribute('aria-label')||b.textContent);
+const tvPrimo=l=>l.find(b=>b.matches('#pause,[data-avanti],#test-crea'))||l[0];
+function tvScegli(b){
+  app.querySelectorAll('.tvf').forEach(x=>x.classList.remove('tvf'));
+  if(!b)return;
+  tvSel=tvNome(b);b.classList.add('tvf');b.focus({preventScroll:true});
+}
+function tvSegna(){
+  app.querySelector('.tvc')?.setAttribute('aria-pressed',tvCursore);
+  if(tvCursore||tvSel===null)return;
+  const l=tvTasti();tvScegli(l.find(b=>tvNome(b)===tvSel)||tvPrimo(l));
+}
+// il tasto più vicino nella direzione della freccia
+function tvVicino(da,dir,lista){
+  const a=da.getBoundingClientRect(), oriz=dir==='left'||dir==='right', verso=dir==='left'||dir==='up'?-1:1;
+  const centro=(r,x)=>x?r.left+r.width/2:r.top+r.height/2;
+  let meglio=null, punti=Infinity;
+  for(const b of lista){
+    if(b===da)continue;
+    const r=b.getBoundingClientRect(), avanti=(centro(r,oriz)-centro(a,oriz))*verso;
+    if(avanti<=1)continue;
+    // distanza di lato: zero se i due tasti sono allineati
+    const lato=oriz?Math.max(0,r.top-a.bottom,a.top-r.bottom):Math.max(0,r.left-a.right,a.left-r.right);
+    const p=avanti+lato*3+Math.abs(centro(r,!oriz)-centro(a,!oriz))*.1;
+    if(p<punti){punti=p;meglio=b}
+  }
+  return meglio;
+}
+addEventListener('keydown',e=>{
+  if(!isTV||tvCursore||e.altKey||e.ctrlKey||e.metaKey)return;
+  // keyCode: alcuni browser delle TV non compilano e.key
+  const dir={37:'left',38:'up',39:'right',40:'down'}[e.keyCode]||{ArrowLeft:'left',ArrowUp:'up',ArrowRight:'right',ArrowDown:'down'}[e.key];
+  const ok=e.keyCode===13||e.key==='Enter'||e.key==='Select';
+  if(!dir&&!ok)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const l=tvTasti(), ora=l.find(b=>b===document.activeElement)||l.find(b=>tvNome(b)===tvSel);
+  if(!ora)return tvScegli(tvPrimo(l));
+  if(dir)return tvScegli(tvVicino(ora,dir,l)||ora);
+  if(!e.repeat){tvScegli(ora);ora.click()} // tenere premuto OK non ripete il comando
+},true);
+app.addEventListener('click',e=>{if(!e.target.closest('.tvc'))return;
+  tvCursore=!tvCursore;
+  if(tvCursore){tvScegli(null);tvSel=null;document.activeElement?.blur()}
+  tvSegna()});
 // panoramica delle fazioni: solo i numeri, nessun nome
 function bilancio(n){
   const k=Math.min(20,Math.max(6,n)), [m,p,c]=ROLES[k];
